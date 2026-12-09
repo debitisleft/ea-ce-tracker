@@ -1,0 +1,9 @@
+{
+  "name": "ea-ce-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Track Enrolled Agent continuing-education hours against annual and 3-year cycle minimums.",
+  "scripts": {
+    "test": "node tests/engine.test.js"
+  }
+}

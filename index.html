@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Track Enrolled Agent continuing-education hours against the annual (16-hour) and 3-year (72-hour) minimums. Private, offline, no tracking.">
+<meta name="robots" content="index,follow">
+<title>EA CE Tracker — Debit Is Left</title>
+<style>
+  :root {
+    --accent: #1f5f8b;
+    --accent-soft: #e8f0f6;
+    --ink: #1a2733;
+    --muted: #5b6b78;
+    --line: #dde5ec;
+    --ok: #1c7c3c;
+    --warn: #b26a00;
+    --bad: #b3261e;
+    --bg: #f6f8fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 24px 18px 64px; }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 20px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
+  header .tagline { color: var(--muted); margin: 0; }
+  .brand { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 18px; }
+  .grid { display: grid; gap: 14px; }
+  @media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: 1fr 1fr 1fr; } }
+
+  .stat { text-align: center; padding: 12px 8px; border-radius: 8px; background: var(--bg); }
+  .stat .num { font-size: 26px; font-weight: 700; color: var(--accent); }
+  .stat .lbl { font-size: 12px; color: var(--muted); }
+
+  .bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+  .bar > span.ok { background: var(--ok); }
+  .bar > span.warn { background: var(--warn); }
+  .bar > span.bad { background: var(--bad); }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+  input, select {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px;
+    font-size: 15px; color: var(--ink); background: #fff;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  .field { margin-bottom: 12px; }
+  button {
+    cursor: pointer; border: none; border-radius: 7px; padding: 10px 16px;
+    font-size: 14px; font-weight: 600; background: var(--accent); color: #fff;
+  }
+  button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  button.danger { background: #fff; color: var(--bad); border: 1px solid var(--bad); }
+  button:disabled { opacity: 0.55; cursor: default; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 20px 0; }
+
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .pill.ethics { background: #fdf0e7; color: var(--warn); }
+
+  .row-actions { text-align: right; }
+  .row-actions button { padding: 4px 8px; font-size: 12px; }
+
+  .meta { font-size: 12px; color: var(--muted); }
+  .foot { margin-top: 22px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+  .flag-ok { color: var(--ok); font-weight: 700; }
+  .flag-bad { color: var(--bad); font-weight: 700; }
+  .flag-warn { color: var(--warn); font-weight: 700; }
+
+  details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  .settings-grid { display: grid; gap: 12px; margin-top: 12px; }
+  @media (min-width: 640px) { .settings-grid { grid-template-columns: 1fr 1fr 1fr; } }
+
+  @media print {
+    body { background: #fff; }
+    .card { border: none; box-shadow: none; page-break-inside: avoid; }
+    .no-print { display: none !important; }
+    button { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand" id="firmName">Debit Is Left</div>
+    <h1 id="productName">EA CE Tracker</h1>
+    <p class="tagline" id="tagline">Track Enrolled Agent continuing-education hours against annual and cycle minimums.</p>
+  </header>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <h2 style="margin:0;">Requirements</h2>
+      <button class="ghost no-print" id="toggleSettings" type="button">Settings</button>
+    </div>
+    <p class="meta" id="sourceNote" style="margin:6px 0 0;"></p>
+    <div id="settingsPanel" hidden>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="s-cycleYears">Cycle length (years)</label>
+          <input id="s-cycleYears" type="number" min="1" max="10">
+        </div>
+        <div class="field">
+          <label for="s-cycleHours">Cycle hours</label>
+          <input id="s-cycleHours" type="number" min="0" step="0.5">
+        </div>
+        <div class="field">
+          <label for="s-cycleEndYear">Cycle end year</label>
+          <input id="s-cycleEndYear" type="number" min="2000" max="2100">
+        </div>
+        <div class="field">
+          <label for="s-annualMin">Annual minimum hours</label>
+          <input id="s-annualMin" type="number" min="0" step="0.5">
+        </div>
+        <div class="field">
+          <label for="s-ethicsMin">Annual ethics minimum</label>
+          <input id="s-ethicsMin" type="number" min="0" step="0.5">
+        </div>
+        <div class="field" style="display:flex;align-items:flex-end;">
+          <button id="applySettings" type="button" style="width:100%;">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Progress</h2>
+    <div class="grid grid-3" id="cycleStats"></div>
+    <div style="margin-top:12px;">
+      <div class="meta" id="cycleLabel"></div>
+      <div class="bar"><span id="cycleBar" style="width:0%;"></span></div>
+    </div>
+    <div id="yearBars" style="margin-top:16px;"></div>
+  </div>
+
+  <div class="card no-print">
+    <h2>Add hours</h2>
+    <div class="grid grid-2">
+      <div class="field">
+        <label for="e-year">Year</label>
+        <select id="e-year"></select>
+      </div>
+      <div class="field">
+        <label for="e-date">Date (optional)</label>
+        <input id="e-date" type="date">
+      </div>
+      <div class="field">
+        <label for="e-provider">Provider</label>
+        <input id="e-provider" type="text" placeholder="e.g. CPA Academy">
+      </div>
+      <div class="field">
+        <label for="e-title">Course / title</label>
+        <input id="e-title" type="text" placeholder="e.g. Ethics for Enrolled Agents">
+      </div>
+      <div class="field">
+        <label for="e-hours">Hours</label>
+        <input id="e-hours" type="number" min="0" step="0.25" placeholder="2.0">
+      </div>
+      <div class="field">
+        <label for="e-category">Category</label>
+        <select id="e-category"></select>
+      </div>
+    </div>
+    <button id="addBtn" type="button">Add entry</button>
+  </div>
+
+  <div class="card">
+    <h2>Entries</h2>
+    <div class="meta" style="margin-bottom:8px;">
+      <label for="filterYear" style="display:inline-block;margin-right:8px;">Filter year</label>
+      <select id="filterYear" style="width:auto;display:inline-block;min-width:120px;"></select>
+    </div>
+    <div id="entriesTable"></div>
+  </div>
+
+  <div class="card no-print">
+    <h2>Backup</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="secondary" id="exportBtn" type="button">Export JSON</button>
+      <button class="secondary" id="importBtn" type="button">Import JSON</button>
+      <input id="importFile" type="file" accept="application/json" hidden>
+      <button class="secondary" id="printBtn" type="button">Print / PDF</button>
+      <button class="danger" id="clearBtn" type="button">Clear all</button>
+    </div>
+  </div>
+
+  <p class="foot" id="disclaimer">
+    This tracker is a personal planning aid, not an IRS record and not tax, legal, or professional advice.
+    Requirements shown are informational and may change; verify your obligation with the IRS or your credentialing body
+    before relying on this tool. Your entries never leave this browser.
+  </p>
+</div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.EA_CE_CONFIG || {};
+  var CATS = CFG.categories || window.CE_DEFAULT_CATEGORIES;
+  var STORE_KEY = 'ea-ce-tracker-v1';
+
+  function presetCfg() {
+    var p = CFG.presets && CFG.presets[CFG.defaultPreset] ? CFG.presets[CFG.defaultPreset] : CFG.presets.ea;
+    return {
+      cycleYears: p.cycleYears, cycleHours: p.cycleHours, cycleEndYear: p.cycleEndYear,
+      annualMinHours: p.annualMinHours, annualEthicsMin: p.annualEthicsMin,
+      ethicsCategories: p.ethicsCategories || ['ethics'], source: p.source || ''
+    };
+  }
+
+  var tracker;
+  var saved = load();
+  tracker = window.createCETracker(saved && saved.config ? saved.config : presetCfg());
+  if (saved && saved.entries) tracker.setEntries(saved.entries);
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      return data && (data.entries || data.config) ? data : null;
+    } catch (e) { return null; }
+  }
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, tracker.serialize()); } catch (e) {}
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function setBranding() {
+    el('firmName').textContent = CFG.firmName || 'Debit Is Left';
+    el('productName').textContent = CFG.productName || 'EA CE Tracker';
+    el('tagline').textContent = CFG.tagline || '';
+    document.documentElement.style.setProperty('--accent', CFG.accent || '#1f5f8b');
+  }
+
+  function populateCategorySelects() {
+    var opts = CATS.map(function (c) {
+      return '<option value="' + c.id + '">' + c.label + '</option>';
+    }).join('');
+    el('e-category').innerHTML = opts;
+  }
+
+  function populateYearSelects(cfg) {
+    var end = Number(cfg.cycleEndYear) || new Date().getFullYear();
+    var years = Number(cfg.cycleYears) || 1;
+    var opts = '';
+    for (var y = end - years; y <= end + 1; y++) {
+      opts += '<option value="' + y + '">' + y + '</option>';
+    }
+    el('e-year').innerHTML = opts;
+    // Filter year select (all entry years, plus the cycle window).
+    var fy = el('filterYear');
+    var s = tracker.summary();
+    var yrs = s.perYear.map(function (yy) { return yy.year; });
+    var fOpts = '<option value="all">All years</option>' + yrs.map(function (yy) {
+      return '<option value="' + yy + '">' + yy + '</option>';
+    }).join('');
+    fy.innerHTML = fOpts;
+  }
+
+  function pct(n, d) {
+    if (d <= 0) return 0;
+    return Math.min(100, Math.max(0, (n / d) * 100));
+  }
+
+  function barClass(p) { return p >= 100 ? 'ok' : (p >= 60 ? 'warn' : 'bad'); }
+
+  function render() {
+    var s = tracker.summary();
+    var cfg = tracker.getConfig();
+
+    // Source note
+    el('sourceNote').textContent = cfg.source || '';
+
+    // Cycle stats
+    var cycLabel = s.cycleHours > 0
+      ? s.cycleTotal + ' / ' + s.cycleHours + ' hrs (' + s.cycleWindow.join(', ') + ')'
+      : s.cycleTotal + ' hrs logged (no cycle target set)';
+    el('cycleStats').innerHTML =
+      statCell(s.cycleTotal, 'Cycle hours') +
+      statCell(s.cycleHours > 0 ? s.cycleRemaining : '—', 'Remaining to cycle') +
+      statCell(s.cycleWindow.join('–'), 'Cycle window');
+    el('cycleLabel').textContent = cycLabel;
+    el('cycleBar').style.width = pct(s.cycleTotal, s.cycleHours) + '%';
+    el('cycleBar').className = barClass(pct(s.cycleTotal, s.cycleHours));
+
+    // Year bars
+    el('yearBars').innerHTML = s.perYear.map(function (y) {
+      var annualBar = y.annualMet === null
+        ? '<div class="meta">no annual target</div>'
+        : barRow('Annual ' + cfg.annualMinHours + 'h', y.hours, cfg.annualMinHours, y.annualMet);
+      var ethicsBar = y.ethicsMet === null
+        ? '<div class="meta">no ethics target</div>'
+        : barRow('Ethics ' + cfg.annualEthicsMin + 'h', y.ethics, cfg.annualEthicsMin, y.ethicsMet);
+      var status = y.inWindow ? '' : ' <span class="pill">outside cycle</span>';
+      return '<div style="margin-bottom:14px;">' +
+        '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;">' +
+        '<strong>' + y.year + '</strong>' +
+        '<span class="meta">' + y.hours + 'h total, ' + y.ethics + 'h ethics' + status + '</span></div>' +
+        annualBar + ethicsBar +
+        '</div>';
+    }).join('') || '<div class="empty">Add your first CE entry above.</div>';
+
+    renderEntries(s);
+    populateYearSelects(cfg);
+    syncSettingsInputs(cfg);
+  }
+
+  function statCell(num, lbl) {
+    return '<div class="stat"><div class="num">' + num + '</div><div class="lbl">' + lbl + '</div></div>';
+  }
+  function barRow(label, n, d, met) {
+    var p = pct(n, d);
+    var flag = met === null ? '' : (met ? '<span class="flag-ok">met</span>' : '<span class="flag-bad">' + Math.max(0, Math.round((d - n) * 100) / 100) + 'h to go</span>');
+    return '<div style="margin:4px 0;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">' +
+      '<span>' + label + '</span><span>' + n + ' / ' + d + 'h ' + flag + '</span></div>' +
+      '<div class="bar"><span class="' + barClass(p) + '" style="width:' + p + '%;"></span></div></div>';
+  }
+
+  function renderEntries(s) {
+    var filter = el('filterYear').value;
+    var entries = tracker.getEntries().slice().sort(function (a, b) {
+      return (a.year - b.year) || (a.date || '').localeCompare(b.date || '');
+    });
+    if (filter !== 'all') entries = entries.filter(function (e) { return String(e.year) === String(filter); });
+    if (!entries.length) { el('entriesTable').innerHTML = '<div class="empty">No entries yet.</div>'; return; }
+    var rows = entries.map(function (e) {
+      var cat = CATS.filter(function (c) { return c.id === e.category; })[0];
+      var catLabel = cat ? cat.label : e.category;
+      var isEth = tracker.isEthics(e.category);
+      return '<tr>' +
+        '<td>' + e.year + '</td>' +
+        '<td>' + (e.date || '') + '</td>' +
+        '<td>' + esc(e.provider) + '</td>' +
+        '<td>' + esc(e.title) + '</td>' +
+        '<td><span class="pill' + (isEth ? ' ethics' : '') + '">' + esc(catLabel) + '</span></td>' +
+        '<td>' + e.hours + '</td>' +
+        '<td class="row-actions"><button class="danger" data-id="' + e.id + '" type="button">Delete</button></td>' +
+        '</tr>';
+    }).join('');
+    el('entriesTable').innerHTML =
+      '<table><thead><tr><th>Year</th><th>Date</th><th>Provider</th><th>Title</th><th>Category</th><th>Hours</th><th></th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table>';
+    var btns = el('entriesTable').querySelectorAll('button[data-id]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', function (ev) {
+        tracker.removeEntry(ev.target.getAttribute('data-id'));
+        persist(); render();
+      });
+    }
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function syncSettingsInputs(cfg) {
+    el('s-cycleYears').value = cfg.cycleYears;
+    el('s-cycleHours').value = cfg.cycleHours;
+    el('s-cycleEndYear').value = cfg.cycleEndYear;
+    el('s-annualMin').value = cfg.annualMinHours;
+    el('s-ethicsMin').value = cfg.annualEthicsMin;
+  }
+
+  function currentCfg() {
+    return {
+      cycleYears: intVal('s-cycleYears', 3),
+      cycleHours: numVal('s-cycleHours', 72),
+      cycleEndYear: intVal('s-cycleEndYear', new Date().getFullYear()),
+      annualMinHours: numVal('s-annualMin', 16),
+      annualEthicsMin: numVal('s-ethicsMin', 2),
+      ethicsCategories: ['ethics']
+    };
+  }
+  function intVal(id, d) { var v = parseInt(el(id).value, 10); return isNaN(v) ? d : v; }
+  function numVal(id, d) { var v = parseFloat(el(id).value); return isNaN(v) ? d : v; }
+
+  function addEntry() {
+    var hours = parseFloat(el('e-hours').value);
+    if (isNaN(hours) || hours <= 0) { alert('Enter the number of hours.'); return; }
+    tracker.addEntry({
+      year: parseInt(el('e-year').value, 10),
+      date: el('e-date').value,
+      provider: el('e-provider').value,
+      title: el('e-title').value,
+      hours: hours,
+      category: el('e-category').value
+    });
+    el('e-date').value = ''; el('e-provider').value = ''; el('e-title').value = ''; el('e-hours').value = '';
+    persist(); render();
+  }
+
+  function exportJSON() {
+    var blob = new Blob([tracker.serialize()], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ea-ce-tracker-backup.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function importJSON(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        var t2 = window.createCETracker(data.config || currentCfg());
+        t2.setEntries(data.entries || []);
+        // Replace tracker and persist
+        tracker = window.createCETracker(t2.getConfig());
+        tracker.setEntries(t2.getEntries());
+        persist(); render();
+      } catch (e) { alert('Could not read that file: ' + e.message); }
+    };
+    reader.readAsText(file);
+  }
+
+  // Wire events
+  setBranding();
+  populateCategorySelects();
+  render();
+
+  el('addBtn').addEventListener('click', addEntry);
+  el('e-hours').addEventListener('keydown', function (e) { if (e.key === 'Enter') addEntry(); });
+  el('filterYear').addEventListener('change', function () { renderEntries(tracker.summary()); });
+  el('exportBtn').addEventListener('click', exportJSON);
+  el('importBtn').addEventListener('click', function () { el('importFile').click(); });
+  el('importFile').addEventListener('change', function (e) {
+    if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
+    e.target.value = '';
+  });
+  el('printBtn').addEventListener('click', function () { window.print(); });
+  el('clearBtn').addEventListener('click', function () {
+    if (confirm('Clear all entries? This cannot be undone.')) { tracker.setEntries([]); persist(); render(); }
+  });
+  el('toggleSettings').addEventListener('click', function () {
+    var p = el('settingsPanel'); p.hidden = !p.hidden;
+  });
+  el('applySettings').addEventListener('click', function () {
+    var cfg = currentCfg();
+    var oldEntries = tracker.getEntries();
+    var oldConfig = tracker.getConfig();
+    var merged = Object.assign({}, oldConfig, cfg);
+    tracker = window.createCETracker(merged);
+    tracker.setEntries(oldEntries);
+    persist(); render();
+  });
+})();
+</script>
+</body>
+</html>

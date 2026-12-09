@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://debitisleft.github.io/ea-ce-tracker/sitemap.xml
