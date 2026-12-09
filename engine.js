@@ -1,183 +1,509 @@
-// EA CE Tracker — deterministic scoring/aggregation engine.
-// No DOM, no network. Usable in Node (tests) and in the browser.
+// EA CE Tracker engine — pure logic for IRS Enrolled Agent continuing education.
+// No DOM, no network, no storage. Works in the browser (window.EAEngine) and in
+// Node (module.exports) so the same rules power the app and the tests.
 'use strict';
 
-(function (root) {
-  var DEFAULTS = {
-    cycleYears: 3,
-    cycleHours: 72,
-    annualMinHours: 16,
-    annualEthicsMin: 2,
-    cycleEndYear: new Date().getFullYear(),
-    ethicsCategories: ['ethics']
-  };
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.EAEngine = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  var REQUIREMENTS = Object.freeze({
+    cycleHours: 72,        // total hours per 3-year cycle
+    qualifyingHours: 66,   // of which qualifying CE (ethics excluded)
+    ethicsHours: 6,        // of which ethics
+    annualHours: 16,       // minimum per calendar year, including...
+    annualEthics: 2        // ...at least 2 ethics hours
+  });
 
-  var DEFAULT_CATEGORIES = [
-    { id: 'ethics', label: 'Ethics / Professional Conduct' },
-    { id: 'federal-tax', label: 'Federal Tax / Tax-Related' },
-    { id: 'other', label: 'Other' }
-  ];
+  var CATEGORIES = Object.freeze({
+    qualifying: 'Qualifying CE',
+    ethics: 'Ethics'
+  });
+
+  var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  var idSeq = 0;
 
   function round2(n) {
     return Math.round((n + Number.EPSILON) * 100) / 100;
   }
 
-  function normalizeHours(h) {
-    var n = Number(h);
-    if (!isFinite(n) || n < 0) return 0;
-    return round2(n);
+  function parseDate(value) {
+    if (value instanceof Date) {
+      if (isNaN(value.getTime())) return null;
+      return new Date(Date.UTC(
+        value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()
+      ));
+    }
+    var text = String(value == null ? '' : value).trim();
+    var m = DATE_RE.exec(text);
+    if (!m) return null;
+    var y = Number(m[1]);
+    var mo = Number(m[2]) - 1;
+    var d = Number(m[3]);
+    var date = new Date(Date.UTC(y, mo, d));
+    if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo || date.getUTCDate() !== d) {
+      return null; // rejects 2024-02-30 and similar
+    }
+    return date;
   }
 
-  function genId() {
-    return 'ce-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  function toISODate(value) {
+    var date = parseDate(value);
+    return date ? date.toISOString().slice(0, 10) : null;
   }
 
-  function cycleWindow(config) {
-    var end = Number(config.cycleEndYear) || new Date().getFullYear();
-    var years = Number(config.cycleYears) || 1;
-    var out = [];
-    for (var i = years - 1; i >= 0; i--) out.push(end - i);
-    return out;
+  function dayValue(isoDate) {
+    return parseDate(isoDate).getTime();
   }
 
-  function createTracker(cfg) {
-    var config = Object.assign({}, DEFAULTS, cfg || {});
-    var entries = []; // {id, year, date, provider, title, hours, category}
+  function makeId() {
+    idSeq += 1;
+    return 'c-' + idSeq.toString(36) + '-' + Date.now().toString(36);
+  }
 
-    function isEthics(category) {
-      return (config.ethicsCategories || []).indexOf(category) !== -1;
+  function normalizeCategory(value) {
+    var text = String(value == null ? '' : value).trim().toLowerCase();
+    if (text === 'ethics' || text === 'ethics ce' || text === 'ethics / professional conduct') {
+      return 'ethics';
+    }
+    if (text === 'qualifying' || text === 'qualifying ce' || text === 'general') {
+      return 'qualifying';
+    }
+    return null;
+  }
+
+  // Returns a normalized course or throws an Error with a user-safe message.
+  function validateCourse(course) {
+    if (!course || typeof course !== 'object' || Array.isArray(course)) {
+      throw new Error('Course must be an object.');
     }
 
-    function addEntry(e) {
-      var entry = {
-        id: e && e.id ? e.id : genId(),
-        year: Number((e && e.year) || config.cycleEndYear) || config.cycleEndYear,
-        date: e && e.date ? String(e.date) : '',
-        provider: e && e.provider ? String(e.provider).trim() : '',
-        title: e && e.title ? String(e.title).trim() : '',
-        hours: normalizeHours(e && e.hours),
-        category: (e && e.category) || 'federal-tax'
-      };
-      entries.push(entry);
-      return entry;
+    var date = toISODate(course.date);
+    if (!date) {
+      throw new Error('Course date must be a valid calendar date (YYYY-MM-DD).');
     }
 
-    function removeEntry(id) {
-      entries = entries.filter(function (x) { return x.id !== id; });
+    var title = String(course.title == null ? '' : course.title).trim();
+    if (!title) {
+      throw new Error('Course title is required.');
     }
 
-    function setEntries(list) {
-      entries = (list || []).map(function (e) {
-        return {
-          id: e.id || genId(),
-          year: Number(e.year) || config.cycleEndYear,
-          date: e.date || '',
-          provider: e.provider || '',
-          title: e.title || '',
-          hours: normalizeHours(e.hours),
-          category: e.category || 'federal-tax'
-        };
-      });
+    var provider = course.provider == null ? '' : String(course.provider).trim();
+
+    var hours = Number(course.hours);
+    if (!isFinite(hours) || hours <= 0) {
+      throw new Error('Course hours must be greater than zero.');
     }
-
-    function getEntries() { return entries.slice(); }
-
-    function yearTotals() {
-      var map = {};
-      entries.forEach(function (e) {
-        if (!map[e.year]) map[e.year] = { year: e.year, hours: 0, ethics: 0, count: 0 };
-        map[e.year].hours = round2(map[e.year].hours + e.hours);
-        if (isEthics(e.category)) map[e.year].ethics = round2(map[e.year].ethics + e.hours);
-        map[e.year].count += 1;
-      });
-      return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.year - b.year; });
+    if (Math.abs(hours * 2 - Math.round(hours * 2)) > 1e-9) {
+      throw new Error('Course hours must be in 0.5-hour increments.');
     }
+    hours = round2(hours);
 
-    function cycleTotals() {
-      var windowYears = cycleWindow(config);
-      var tot = { hours: 0, ethics: 0, count: 0, years: windowYears };
-      yearTotals().forEach(function (y) {
-        if (windowYears.indexOf(y.year) === -1) return;
-        tot.hours = round2(tot.hours + y.hours);
-        tot.ethics = round2(tot.ethics + y.ethics);
-        tot.count += y.count;
-      });
-      return tot;
-    }
-
-    function summary() {
-      var cycle = cycleTotals();
-      var win = cycleWindow(config);
-      // Per-year for every year in the window plus any entry year outside it.
-      var seen = {};
-      var perYear = [];
-      win.forEach(function (y) { seen[y] = true; });
-      yearTotals().forEach(function (y) { seen[y.year] = true; });
-      Object.keys(seen).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (yr) {
-        var y = Number(yr);
-        var found = null;
-        yearTotals().forEach(function (t) { if (t.year === y) found = t; });
-        var hours = found ? found.hours : 0;
-        var ethics = found ? found.ethics : 0;
-        var inWindow = win.indexOf(y) !== -1;
-        perYear.push({
-          year: y,
-          inWindow: inWindow,
-          hours: hours,
-          ethics: ethics,
-          count: found ? found.count : 0,
-          annualMet: config.annualMinHours <= 0 ? null : hours >= config.annualMinHours,
-          annualRemaining: config.annualMinHours <= 0 ? 0 : Math.max(0, round2(config.annualMinHours - hours)),
-          ethicsMet: config.annualEthicsMin <= 0 ? null : ethics >= config.annualEthicsMin,
-          ethicsRemaining: config.annualEthicsMin <= 0 ? 0 : Math.max(0, round2(config.annualEthicsMin - ethics))
-        });
-      });
-      return {
-        cycleYears: config.cycleYears,
-        cycleHours: config.cycleHours,
-        annualMinHours: config.annualMinHours,
-        annualEthicsMin: config.annualEthicsMin,
-        cycleEndYear: config.cycleEndYear,
-        cycleWindow: win,
-        cycleTotal: cycle.hours,
-        cycleEthics: cycle.ethics,
-        cycleCount: cycle.count,
-        cycleRemaining: config.cycleHours <= 0 ? 0 : Math.max(0, round2(config.cycleHours - cycle.hours)),
-        cycleMet: config.cycleHours <= 0 ? null : cycle.hours >= config.cycleHours,
-        perYear: perYear
-      };
-    }
-
-    function serialize() {
-      return JSON.stringify({ config: config, entries: entries });
-    }
-
-    function deserialize(str) {
-      var data = JSON.parse(str);
-      if (data && data.config) config = Object.assign({}, DEFAULTS, data.config);
-      setEntries((data && data.entries) || []);
-      return summary();
+    var category = normalizeCategory(course.category);
+    if (!category) {
+      throw new Error('Course category must be Qualifying CE or Ethics.');
     }
 
     return {
-      addEntry: addEntry,
-      removeEntry: removeEntry,
-      setEntries: setEntries,
-      getEntries: getEntries,
-      yearTotals: yearTotals,
-      cycleTotals: cycleTotals,
-      summary: summary,
-      serialize: serialize,
-      deserialize: deserialize,
-      isEthics: isEthics,
-      getConfig: function () { return Object.assign({}, config); }
+      id: course.id ? String(course.id) : makeId(),
+      date: date,
+      title: title,
+      provider: provider,
+      hours: hours,
+      category: category
     };
   }
 
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { createTracker: createTracker, DEFAULTS: DEFAULTS, DEFAULT_CATEGORIES: DEFAULT_CATEGORIES, cycleWindow: cycleWindow };
-  } else {
-    root.createCETracker = createTracker;
-    root.CE_DEFAULT_CATEGORIES = DEFAULT_CATEGORIES;
+  // Returns {start, end} as ISO dates or throws.
+  function validateCycle(cycleStart, cycleEnd) {
+    var start = toISODate(cycleStart);
+    if (!start) {
+      throw new Error('Cycle start date must be a valid calendar date (YYYY-MM-DD).');
+    }
+    var end = toISODate(cycleEnd);
+    if (!end) {
+      throw new Error('Cycle end date must be a valid calendar date (YYYY-MM-DD).');
+    }
+    if (dayValue(end) < dayValue(start)) {
+      throw new Error('Cycle end date must be on or after the cycle start date.');
+    }
+    return { start: start, end: end };
   }
-})(typeof self !== 'undefined' ? self : this);
+
+  function plural(n, word) {
+    return n === 1 ? word : word + 's';
+  }
+
+  function cycleSummary(courses, cycleStart, cycleEnd) {
+    if (!Array.isArray(courses)) {
+      throw new Error('Courses must be an array.');
+    }
+
+    var cycle = validateCycle(cycleStart, cycleEnd);
+    var startMs = dayValue(cycle.start);
+    var endMs = dayValue(cycle.end);
+    var inCycle = [];
+    var excludedCount = 0;
+
+    courses.forEach(function (raw, index) {
+      var course;
+      try {
+        course = validateCourse(raw);
+      } catch (err) {
+        throw new Error('Course ' + (index + 1) + ': ' + err.message);
+      }
+      var ms = dayValue(course.date);
+      if (ms < startMs || ms > endMs) {
+        excludedCount += 1;
+        return;
+      }
+      inCycle.push(course);
+    });
+
+    var firstYear = Number(cycle.start.slice(0, 4));
+    var lastYear = Number(cycle.end.slice(0, 4));
+    var byYear = {};
+    for (var y = firstYear; y <= lastYear; y += 1) {
+      byYear[y] = { year: y, hours: 0, ethics: 0, qualifying: 0, courseCount: 0 };
+    }
+
+    var totalHours = 0;
+    var ethicsHours = 0;
+    var qualifyingHours = 0;
+
+    inCycle.forEach(function (course) {
+      var bucket = byYear[Number(course.date.slice(0, 4))];
+      bucket.hours = round2(bucket.hours + course.hours);
+      bucket.courseCount += 1;
+      totalHours = round2(totalHours + course.hours);
+      if (course.category === 'ethics') {
+        bucket.ethics = round2(bucket.ethics + course.hours);
+        ethicsHours = round2(ethicsHours + course.hours);
+      } else {
+        bucket.qualifying = round2(bucket.qualifying + course.hours);
+        qualifyingHours = round2(qualifyingHours + course.hours);
+      }
+    });
+
+    var yearly = [];
+    var gaps = [];
+
+    Object.keys(byYear).map(Number).sort(function (a, b) { return a - b; }).forEach(function (year) {
+      var row = byYear[year];
+      row.hoursMet = row.hours >= REQUIREMENTS.annualHours;
+      row.ethicsMet = row.ethics >= REQUIREMENTS.annualEthics;
+      row.hoursRemaining = Math.max(0, round2(REQUIREMENTS.annualHours - row.hours));
+      row.ethicsRemaining = Math.max(0, round2(REQUIREMENTS.annualEthics - row.ethics));
+      yearly.push(row);
+
+      if (!row.hoursMet || !row.ethicsMet) {
+        var parts = [];
+        if (!row.hoursMet) {
+          parts.push(row.hoursRemaining + ' more ' +
+            plural(row.hoursRemaining, 'hour') + ' for the 16-hour minimum (' +
+            row.hours + '/16)');
+        }
+        if (!row.ethicsMet) {
+          parts.push(row.ethicsRemaining + ' more ethics ' +
+            plural(row.ethicsRemaining, 'hour') + ' (' + row.ethics + '/2)');
+        }
+        gaps.push({
+          scope: 'year',
+          year: year,
+          kinds: [].concat(!row.hoursMet ? ['hours'] : [], !row.ethicsMet ? ['ethics'] : []),
+          message: year + ': ' + parts.join(' and ') + '.'
+        });
+      }
+    });
+
+    var remaining = {
+      total: Math.max(0, round2(REQUIREMENTS.cycleHours - totalHours)),
+      qualifying: Math.max(0, round2(REQUIREMENTS.qualifyingHours - qualifyingHours)),
+      ethics: Math.max(0, round2(REQUIREMENTS.ethicsHours - ethicsHours))
+    };
+
+    if (remaining.total > 0) {
+      gaps.unshift({
+        scope: 'cycle',
+        year: null,
+        kinds: ['hours'],
+        message: 'Cycle total: ' + remaining.total + ' more ' +
+          plural(remaining.total, 'hour') + ' needed to reach 72 (' +
+          totalHours + '/72).'
+      });
+    }
+    if (remaining.qualifying > 0) {
+      gaps.splice(remaining.total > 0 ? 1 : 0, 0, {
+        scope: 'cycle',
+        year: null,
+        kinds: ['qualifying'],
+        message: 'Qualifying CE: ' + remaining.qualifying + ' more ' +
+          plural(remaining.qualifying, 'hour') + ' needed to reach 66 (' +
+          qualifyingHours + '/66). Ethics hours do not count here.'
+      });
+    }
+    if (remaining.ethics > 0) {
+      gaps.splice((remaining.total > 0 ? 1 : 0) + (remaining.qualifying > 0 ? 1 : 0), 0, {
+        scope: 'cycle',
+        year: null,
+        kinds: ['ethics'],
+        message: 'Ethics: ' + remaining.ethics + ' more ' +
+          plural(remaining.ethics, 'hour') + ' needed to reach 6 (' +
+          ethicsHours + '/6).'
+      });
+    }
+
+    var cycleMet =
+      totalHours >= REQUIREMENTS.cycleHours &&
+      qualifyingHours >= REQUIREMENTS.qualifyingHours &&
+      ethicsHours >= REQUIREMENTS.ethicsHours;
+
+    var passed = cycleMet && yearly.every(function (row) {
+      return row.hoursMet && row.ethicsMet;
+    });
+
+    return {
+      cycleStart: cycle.start,
+      cycleEnd: cycle.end,
+      totalHours: totalHours,
+      qualifyingHours: qualifyingHours,
+      ethicsHours: ethicsHours,
+      courseCount: inCycle.length,
+      excludedCount: excludedCount,
+      remaining: remaining,
+      yearly: yearly,
+      gaps: gaps,
+      cycleMet: cycleMet,
+      passed: passed
+    };
+  }
+
+  // Serializes a {cycle: {start, end}, courses: []} state to a backup string.
+  function exportData(state) {
+    if (!state || typeof state !== 'object') {
+      throw new Error('Nothing to export.');
+    }
+    var cycle = validateCycle(
+      state.cycle && state.cycle.start,
+      state.cycle && state.cycle.end
+    );
+    if (state.courses != null && !Array.isArray(state.courses)) {
+      throw new Error('Courses must be an array.');
+    }
+    var courses = (state.courses || []).map(function (course, index) {
+      try {
+        return validateCourse(course);
+      } catch (err) {
+        throw new Error('Course ' + (index + 1) + ': ' + err.message);
+      }
+    });
+
+    return JSON.stringify({
+      app: 'ea-ce-tracker',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      cycle: cycle,
+      courses: courses
+    }, null, 2);
+  }
+
+  // Parses a backup (string or object) and returns {cycle, courses}. Throws on
+  // anything invalid so the app never replaces good data with a bad import.
+  function importData(json) {
+    var data = json;
+    if (typeof json === 'string') {
+      data = JSON.parse(json);
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Backup must be a JSON object.');
+    }
+    if (data.version != null && Number(data.version) !== 1) {
+      throw new Error('Unsupported backup version: ' + data.version + '.');
+    }
+
+    var rawCycle = data.cycle || {};
+    var cycle = validateCycle(
+      rawCycle.start != null ? rawCycle.start : data.cycleStart,
+      rawCycle.end != null ? rawCycle.end : data.cycleEnd
+    );
+
+    if (!Array.isArray(data.courses)) {
+      throw new Error('Backup must include a courses array.');
+    }
+    var courses = data.courses.map(function (course, index) {
+      try {
+        return validateCourse(course);
+      } catch (err) {
+        throw new Error('Course ' + (index + 1) + ': ' + err.message);
+      }
+    });
+
+    return { cycle: cycle, courses: courses };
+  }
+
+  function sortCourses(courses) {
+    return courses.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return String(a.title).localeCompare(String(b.title));
+    });
+  }
+
+  function formatHours(n) {
+    return String(round2(Number(n) || 0));
+  }
+
+  // ---------------------------------------------------------------------
+  // UI adapter: a small stateful tracker used by index.html. It converts the
+  // app's year/config model to the date-based engine and back.
+  // ---------------------------------------------------------------------
+  function createCETracker(config) {
+    var cfg = normalizeConfig(config);
+    var entries = [];
+
+    function normalizeConfig(c) {
+      c = c || {};
+      var end = Number(c.cycleEndYear);
+      if (!isFinite(end)) end = new Date().getUTCFullYear();
+      var years = Number(c.cycleYears);
+      if (!isFinite(years) || years < 1) years = 3;
+      var total = Number(c.cycleHours);
+      if (!isFinite(total) || total < 0) total = 72;
+      var ethics = Number(c.cycleEthicsHours);
+      if (!isFinite(ethics) || ethics < 0) ethics = 6;
+      var annual = Number(c.annualMinHours);
+      if (!isFinite(annual) || annual < 0) annual = 16;
+      var annualEthics = Number(c.annualEthicsMin);
+      if (!isFinite(annualEthics) || annualEthics < 0) annualEthics = 2;
+      var cats = Array.isArray(c.ethicsCategories) ? c.ethicsCategories.slice() : ['ethics'];
+      return {
+        cycleYears: Math.max(1, Math.round(years)),
+        cycleEndYear: Math.round(end),
+        cycleHours: round2(total),
+        cycleEthicsHours: round2(ethics),
+        cycleQualifyingHours: Math.max(0, round2(total - ethics)),
+        annualMinHours: round2(annual),
+        annualEthicsMin: round2(annualEthics),
+        ethicsCategories: cats,
+        source: c.source || ''
+      };
+    }
+
+    function isEthics(category) {
+      return cfg.ethicsCategories.indexOf(String(category)) !== -1;
+    }
+
+    function cycleRange() {
+      var startYear = cfg.cycleEndYear - cfg.cycleYears + 1;
+      return { start: startYear + '-01-01', end: cfg.cycleEndYear + '-12-31' };
+    }
+
+    function normalizeEntry(raw) {
+      if (!raw || typeof raw !== 'object') throw new Error('Entry must be an object.');
+      var date = raw.date ? toISODate(raw.date) : null;
+      var year = Number(raw.year);
+      if (!date) {
+        if (!isFinite(year)) year = new Date().getUTCFullYear();
+        date = year + '-01-01';
+      }
+      if (!isFinite(year)) year = Number(date.slice(0, 4));
+      var course = validateCourse({
+        id: raw.id,
+        date: date,
+        title: raw.title,
+        provider: raw.provider,
+        hours: raw.hours,
+        category: isEthics(raw.category) ? 'ethics' : 'qualifying'
+      });
+      return {
+        id: course.id,
+        year: Number(date.slice(0, 4)),
+        date: date,
+        provider: course.provider,
+        title: course.title,
+        hours: course.hours,
+        category: raw.category == null ? course.category : String(raw.category)
+      };
+    }
+
+    function summary() {
+      var range = cycleRange();
+      var courses = entries.map(function (e) {
+        return {
+          id: e.id, date: e.date, title: e.title, provider: e.provider,
+          hours: e.hours, category: isEthics(e.category) ? 'ethics' : 'qualifying'
+        };
+      });
+      var s = cycleSummary(courses, range.start, range.end);
+      var perYear = s.yearly.map(function (row) {
+        return {
+          year: row.year,
+          hours: row.hours,
+          ethics: row.ethics,
+          qualifying: row.qualifying,
+          annualMet: cfg.annualMinHours > 0 ? row.hours >= cfg.annualMinHours : null,
+          ethicsMet: cfg.annualEthicsMin > 0 ? row.ethics >= cfg.annualEthicsMin : null,
+          inWindow: true
+        };
+      });
+      return {
+        cycleTotal: s.totalHours,
+        cycleHours: cfg.cycleHours,
+        cycleRemaining: Math.max(0, round2(cfg.cycleHours - s.totalHours)),
+        cycleWindow: perYear.map(function (y) { return y.year; }),
+        qualifyingTotal: s.qualifyingHours,
+        qualifyingHours: cfg.cycleQualifyingHours,
+        ethicsTotal: s.ethicsHours,
+        ethicsHours: cfg.cycleEthicsHours,
+        perYear: perYear,
+        gaps: s.gaps,
+        passed: s.passed,
+        annualMinHours: cfg.annualMinHours,
+        annualEthicsMin: cfg.annualEthicsMin
+      };
+    }
+
+    return {
+      addEntry: function (raw) {
+        var entry = normalizeEntry(raw);
+        entries.push(entry);
+        return Object.assign({}, entry);
+      },
+      removeEntry: function (id) {
+        entries = entries.filter(function (e) { return e.id !== id; });
+      },
+      setEntries: function (list) {
+        if (!Array.isArray(list)) throw new Error('Entries must be an array.');
+        entries = list.map(normalizeEntry);
+      },
+      getEntries: function () {
+        return entries.map(function (e) { return Object.assign({}, e); });
+      },
+      getConfig: function () { return Object.assign({}, cfg); },
+      summary: summary,
+      isEthics: isEthics,
+      serialize: function () {
+        return JSON.stringify({ app: 'ea-ce-tracker', version: 1, config: cfg, entries: entries }, null, 2);
+      }
+    };
+  }
+
+  return {
+    REQUIREMENTS: REQUIREMENTS,
+    CATEGORIES: CATEGORIES,
+    validateCourse: validateCourse,
+    validateCycle: validateCycle,
+    cycleSummary: cycleSummary,
+    exportData: exportData,
+    importData: importData,
+    createCETracker: createCETracker,
+    sortCourses: sortCourses,
+    formatHours: formatHours,
+    toISODate: toISODate
+  };
+}));
+
+// Browser convenience alias used by index.html.
+if (typeof window !== 'undefined' && window.EAEngine && window.EAEngine.createCETracker) {
+  window.createCETracker = window.EAEngine.createCETracker;
+}

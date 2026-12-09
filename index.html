@@ -2,211 +2,422 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Track Enrolled Agent continuing-education hours against the annual (16-hour) and 3-year (72-hour) minimums. Private, offline, no tracking.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A private, offline tracker for Enrolled Agent continuing education: 72 hours per 3-year cycle, 16 hours per year, with ethics minimums.">
 <meta name="robots" content="index,follow">
-<title>EA CE Tracker — Debit Is Left</title>
+<link rel="canonical" href="https://debitisleft.github.io/ea-ce-tracker/">
+<meta name="theme-color" content="#1f5f8b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Debit Is Left">
+<meta property="og:title" content="EA CE Tracker">
+<meta property="og:description" content="A private, offline tracker for Enrolled Agent continuing education: 72 hours per 3-year cycle, 16 hours per year, with ethics minimums.">
+<meta property="og:url" content="https://debitisleft.github.io/ea-ce-tracker/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="EA CE Tracker">
+<meta name="twitter:description" content="A private, offline tracker for Enrolled Agent continuing education.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"EA CE Tracker","url":"https://debitisleft.github.io/ea-ce-tracker/","applicationCategory":"BusinessApplication","operatingSystem":"Any","description":"A private, offline tracker for Enrolled Agent continuing education.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Debit Is Left"}}
+</script>
+<title>EA CE Tracker</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --accent: #1f5f8b;
-    --accent-soft: #e8f0f6;
-    --ink: #1a2733;
-    --muted: #5b6b78;
-    --line: #dde5ec;
-    --ok: #1c7c3c;
-    --warn: #b26a00;
-    --bad: #b3261e;
-    --bg: #f6f8fa;
+    --accent-dark: #164a6d;
+    --accent-soft: #eaf2f8;
+    --ink: #17232d;
+    --muted: #5a6b78;
+    --line: #dce4eb;
+    --bg: #f4f7fa;
+    --card: #ffffff;
+    --ok: #1b7a43;
+    --ok-soft: #e6f4ec;
+    --warn: #a45f00;
+    --warn-soft: #fdf2e3;
+    --bad: #a92a20;
+    --bad-soft: #fbe9e7;
+    --radius: 12px;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: var(--ink);
     background: var(--bg);
-    line-height: 1.5;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+    -webkit-text-size-adjust: 100%;
   }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 24px 18px 64px; }
-  header { border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 20px; }
-  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
-  header .tagline { color: var(--muted); margin: 0; }
-  .brand { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
+  .skip-link {
+    position: absolute; left: 12px; top: -60px; z-index: 20;
+    background: var(--accent); color: #fff; padding: 10px 14px;
+    border-radius: 8px; text-decoration: none; font-weight: 700;
+  }
+  .skip-link:focus { top: 12px; }
+
+  .site-header {
+    border-top: 5px solid var(--accent);
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 2px rgba(23, 35, 45, 0.06);
+  }
+  .brand {
+    margin: 0 0 6px; font-size: 12px; font-weight: 800;
+    letter-spacing: 0.11em; text-transform: uppercase; color: var(--accent);
+  }
+  .site-header h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; letter-spacing: -0.015em; }
+  .tagline { margin: 0 0 8px; color: var(--muted); max-width: 70ch; }
+  .privacy {
+    margin: 0; font-size: 13px; color: var(--muted);
+    background: var(--accent-soft); border-radius: 8px; padding: 8px 10px;
+    display: inline-block;
+  }
 
   .card {
-    background: #fff;
+    background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 18px;
+    border-radius: var(--radius);
+    padding: 20px 22px;
     margin-bottom: 18px;
+    box-shadow: 0 1px 2px rgba(23, 35, 45, 0.05);
   }
-  .card h2 { margin: 0 0 10px; font-size: 18px; }
-  .grid { display: grid; gap: 14px; }
-  @media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: 1fr 1fr 1fr; } }
+  .card h2 { margin: 0 0 6px; font-size: 19px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .subhead { margin-top: 22px !important; }
+  .hint { margin: 0 0 14px; font-size: 13px; color: var(--muted); max-width: 78ch; }
+  .section-head {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+  }
+  .section-head h2 { margin: 0; }
 
-  .stat { text-align: center; padding: 12px 8px; border-radius: 8px; background: var(--bg); }
-  .stat .num { font-size: 26px; font-weight: 700; color: var(--accent); }
-  .stat .lbl { font-size: 12px; color: var(--muted); }
+  .form-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    align-items: end;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .field-hint { margin: 0; font-size: 12px; color: var(--muted); }
+  .field-action { justify-content: flex-end; }
+  .field-action .btn { width: 100%; }
 
-  .bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
-  .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
-  .bar > span.ok { background: var(--ok); }
-  .bar > span.warn { background: var(--warn); }
-  .bar > span.bad { background: var(--bad); }
-
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
   input, select {
-    width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px;
-    font-size: 15px; color: var(--ink); background: #fff;
+    width: 100%; font: inherit; font-size: 15px; color: var(--ink);
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 10px; min-height: 42px;
   }
-  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
-  .field { margin-bottom: 12px; }
-  button {
-    cursor: pointer; border: none; border-radius: 7px; padding: 10px 16px;
-    font-size: 14px; font-weight: 600; background: var(--accent); color: #fff;
+  input:hover, select:hover { border-color: #bccbd8; }
+  input:focus, select:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(31, 95, 139, 0.18);
   }
-  button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
-  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
-  button.danger { background: #fff; color: var(--bad); border: 1px solid var(--bad); }
-  button:disabled { opacity: 0.55; cursor: default; }
 
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    color: #fff; background: var(--accent); border: 1px solid var(--accent);
+    border-radius: 8px; padding: 10px 16px; min-height: 42px;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .btn-secondary { color: var(--accent); background: #fff; }
+  .btn-secondary:hover { color: #fff; background: var(--accent); }
+  .btn-danger { color: var(--bad); background: #fff; border-color: #d9a6a0; }
+  .btn-danger:hover { color: #fff; background: var(--bad); border-color: var(--bad); }
+  .btn-small { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  .btn:focus-visible, .skip-link:focus-visible {
+    outline: 3px solid rgba(31, 95, 139, 0.45); outline-offset: 2px;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  .stats {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    margin: 14px 0 4px;
+  }
+  .stat {
+    background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 14px 12px;
+  }
+  .stat h3 { margin: 0 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .stat-value { margin: 0 0 8px; font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .stat-target { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .stat-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+  .bar {
+    height: 10px; background: #dfe8ef; border-radius: 999px;
+    overflow: hidden; border: 1px solid transparent;
+  }
+  .bar span {
+    display: block; height: 100%; width: 0;
+    background: var(--accent); border-radius: 999px;
+    transition: width 180ms ease;
+  }
+  .bar-met span { background: var(--ok); }
+
+  .overall {
+    margin: 0; font-size: 13px; font-weight: 700;
+    padding: 6px 11px; border-radius: 999px; background: #eef2f6; color: var(--muted);
+  }
+  .overall-pass { color: var(--ok); background: var(--ok-soft); }
+  .overall-gap { color: var(--warn); background: var(--warn-soft); }
+  .overall-error { color: var(--bad); background: var(--bad-soft); }
+  .overall-muted { color: var(--muted); background: #eef2f6; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .empty { color: var(--muted); text-align: center; padding: 20px 0; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  thead th {
+    background: #f7fafc; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); white-space: nowrap;
+  }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th[scope="row"] { font-weight: 700; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .empty { color: var(--muted); text-align: center; padding: 22px 12px; }
 
-  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-  .pill.ethics { background: #fdf0e7; color: var(--warn); }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 800;
+    padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge.ok { color: var(--ok); background: var(--ok-soft); }
+  .badge.gap { color: var(--warn); background: var(--warn-soft); }
+  .badge.excluded { color: var(--muted); background: #eef2f6; margin-top: 4px; }
+  .pill {
+    display: inline-block; font-size: 12px; font-weight: 600;
+    padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .pill-qualifying { color: var(--accent); background: var(--accent-soft); }
+  .pill-ethics { color: var(--warn); background: var(--warn-soft); }
 
-  .row-actions { text-align: right; }
-  .row-actions button { padding: 4px 8px; font-size: 12px; }
+  .course-title { display: block; font-weight: 600; }
+  .course-provider { display: block; font-size: 12px; color: var(--muted); }
+  .row-action { text-align: right; width: 1%; }
 
-  .meta { font-size: 12px; color: var(--muted); }
-  .foot { margin-top: 22px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
-  .flag-ok { color: var(--ok); font-weight: 700; }
-  .flag-bad { color: var(--bad); font-weight: 700; }
-  .flag-warn { color: var(--warn); font-weight: 700; }
+  .gaps { margin: 0; padding-left: 22px; }
+  .gaps li { margin: 5px 0; color: var(--ink); }
+  .gaps li.pass { color: var(--ok); font-weight: 600; list-style: none; margin-left: -22px; }
 
-  details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
-  .settings-grid { display: grid; gap: 12px; margin-top: 12px; }
-  @media (min-width: 640px) { .settings-grid { grid-template-columns: 1fr 1fr 1fr; } }
+  .status { margin: 10px 0 0; font-size: 13px; min-height: 1.2em; }
+  .status-ok { color: var(--ok); }
+  .status-error { color: var(--bad); }
+  .error { margin: 10px 0 0; font-size: 13px; color: var(--bad); font-weight: 600; min-height: 1.2em; }
+
+  footer {
+    margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line);
+    font-size: 12px; color: var(--muted);
+  }
+  footer p { margin: 0; max-width: 90ch; }
+
+  .print-only { display: none; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+
+  @media (max-width: 560px) {
+    .wrap { padding: 16px 12px 48px; }
+    .site-header { padding: 20px 18px; }
+    .site-header h1 { font-size: 25px; }
+    .card { padding: 16px; }
+    .btn { width: 100%; }
+    .actions .btn { width: 100%; }
+    .stat-value { font-size: 25px; }
+  }
 
   @media print {
-    body { background: #fff; }
-    .card { border: none; box-shadow: none; page-break-inside: avoid; }
-    .no-print { display: none !important; }
-    button { display: none; }
+    body { background: #fff; color: #000; font-size: 11pt; }
+    .wrap { max-width: none; padding: 0; }
+    .site-header { border: 0; border-bottom: 2px solid #000; border-radius: 0; box-shadow: none; padding: 0 0 10px; }
+    .privacy, .status, .error, .no-print, form, button, .skip-link { display: none !important; }
+    .card { border: 1px solid #aaa; border-radius: 0; box-shadow: none; break-inside: avoid; page-break-inside: avoid; margin-bottom: 10px; padding: 12px; }
+    .stat { border: 1px solid #bbb; background: #fff; }
+    .bar { border: 1px solid #777; background: #fff; }
+    .bar span { background: #444 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .print-only { display: block !important; margin: 4px 0 8px; font-size: 13px; }
+    .table-wrap { overflow: visible; border: 0; }
+    table { font-size: 10pt; }
+    th, td { border-bottom: 1px solid #bbb; padding: 5px 6px; }
+    thead th { background: #eee; }
+    .badge { border: 1px solid #777; }
+    footer { border-top: 1px solid #777; }
+    a[href]::after { content: ""; }
   }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <div class="wrap">
-  <header>
-    <div class="brand" id="firmName">Debit Is Left</div>
+  <header class="site-header">
+    <p class="brand" id="brandName">Debit Is Left</p>
     <h1 id="productName">EA CE Tracker</h1>
-    <p class="tagline" id="tagline">Track Enrolled Agent continuing-education hours against annual and cycle minimums.</p>
+    <p class="tagline" id="tagline">Track your Enrolled Agent continuing-education hours against the IRS 3-year cycle and yearly minimums.</p>
+    <p class="privacy">Private by design: records stay in this browser. No account, no network calls, no tracking.</p>
   </header>
 
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-      <h2 style="margin:0;">Requirements</h2>
-      <button class="ghost no-print" id="toggleSettings" type="button">Settings</button>
-    </div>
-    <p class="meta" id="sourceNote" style="margin:6px 0 0;"></p>
-    <div id="settingsPanel" hidden>
-      <div class="settings-grid">
+  <main id="main">
+    <section class="card" aria-labelledby="setup-title">
+      <h2 id="setup-title">Your 3-year cycle</h2>
+      <p class="hint">Enter the first and last day of your IRS enrollment cycle. Courses outside these dates are excluded from cycle totals.</p>
+      <form id="cycleForm" class="form-grid" novalidate>
         <div class="field">
-          <label for="s-cycleYears">Cycle length (years)</label>
-          <input id="s-cycleYears" type="number" min="1" max="10">
+          <label for="cycleStart">Cycle start date</label>
+          <input type="date" id="cycleStart" name="cycleStart" autocomplete="off">
         </div>
         <div class="field">
-          <label for="s-cycleHours">Cycle hours</label>
-          <input id="s-cycleHours" type="number" min="0" step="0.5">
+          <label for="cycleEnd">Cycle end date</label>
+          <input type="date" id="cycleEnd" name="cycleEnd" autocomplete="off">
+        </div>
+        <div class="field field-action">
+          <button type="submit" class="btn">Save cycle</button>
+        </div>
+      </form>
+      <p id="appStatus" class="status" role="status" aria-live="polite"></p>
+      <p id="cyclePrint" class="print-only"></p>
+    </section>
+
+    <section class="card" aria-labelledby="dashboard-title">
+      <div class="section-head">
+        <h2 id="dashboard-title">Progress</h2>
+        <p id="overallStatus" class="overall overall-muted" role="status" aria-live="polite">Set your cycle dates to see progress.</p>
+      </div>
+      <p class="hint" id="cycleSummaryLine">No cycle saved yet.</p>
+
+      <div class="stats">
+        <article class="stat">
+          <h3 id="totalLabel">Total hours</h3>
+          <p class="stat-value"><span id="totalHours">0</span><span class="stat-target"> / 72</span></p>
+          <div class="bar" id="totalBar" role="progressbar" aria-labelledby="totalLabel" aria-valuemin="0" aria-valuemax="72" aria-valuenow="0">
+            <span id="totalFill"></span>
+          </div>
+          <p class="stat-note" id="totalRemaining">Awaiting cycle dates</p>
+        </article>
+        <article class="stat">
+          <h3 id="ethicsLabel">Ethics hours</h3>
+          <p class="stat-value"><span id="ethicsHours">0</span><span class="stat-target"> / 6</span></p>
+          <div class="bar" id="ethicsBar" role="progressbar" aria-labelledby="ethicsLabel" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0">
+            <span id="ethicsFill"></span>
+          </div>
+          <p class="stat-note" id="ethicsRemaining">Awaiting cycle dates</p>
+        </article>
+        <article class="stat">
+          <h3 id="qualifyingLabel">Qualifying CE</h3>
+          <p class="stat-value"><span id="qualifyingHours">0</span><span class="stat-target"> / 66</span></p>
+          <div class="bar" id="qualifyingBar" role="progressbar" aria-labelledby="qualifyingLabel" aria-valuemin="0" aria-valuemax="66" aria-valuenow="0">
+            <span id="qualifyingFill"></span>
+          </div>
+          <p class="stat-note" id="qualifyingRemaining">Awaiting cycle dates</p>
+        </article>
+      </div>
+
+      <h3 class="subhead">Year by year</h3>
+      <p class="hint">Every calendar year in the cycle needs at least 16 hours, including 2 ethics hours.</p>
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Yearly continuing education minimums</caption>
+          <thead>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col">Hours</th>
+              <th scope="col">16-hour minimum</th>
+              <th scope="col">Ethics</th>
+              <th scope="col">2-ethics minimum</th>
+            </tr>
+          </thead>
+          <tbody id="yearBody">
+            <tr><td colspan="5" class="empty">Save your cycle dates to see the yearly breakdown.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="excludedNote" class="hint" hidden></p>
+
+      <h3 class="subhead">Gaps to close</h3>
+      <ul id="gapList" class="gaps">
+        <li>Set your cycle dates to see what is left.</li>
+      </ul>
+    </section>
+
+    <section class="card no-print" aria-labelledby="add-title">
+      <h2 id="add-title">Add a course</h2>
+      <p class="hint">Log an IRS-approved continuing-education course. Hours are entered in 0.5-hour steps.</p>
+      <form id="courseForm" class="form-grid" novalidate>
+        <div class="field">
+          <label for="courseDate">Course date</label>
+          <input type="date" id="courseDate" name="courseDate" autocomplete="off">
         </div>
         <div class="field">
-          <label for="s-cycleEndYear">Cycle end year</label>
-          <input id="s-cycleEndYear" type="number" min="2000" max="2100">
+          <label for="courseTitle">Course title</label>
+          <input type="text" id="courseTitle" name="courseTitle" autocomplete="off" placeholder="e.g. Ethics for Enrolled Agents" maxlength="200">
         </div>
         <div class="field">
-          <label for="s-annualMin">Annual minimum hours</label>
-          <input id="s-annualMin" type="number" min="0" step="0.5">
+          <label for="courseProvider">Provider (optional)</label>
+          <input type="text" id="courseProvider" name="courseProvider" autocomplete="off" placeholder="e.g. IRS / CPA Academy" maxlength="200">
         </div>
         <div class="field">
-          <label for="s-ethicsMin">Annual ethics minimum</label>
-          <input id="s-ethicsMin" type="number" min="0" step="0.5">
+          <label for="courseHours">Hours</label>
+          <input type="number" id="courseHours" name="courseHours" min="0.5" step="0.5" inputmode="decimal" placeholder="2">
+          <p class="field-hint">0.5, 1, 1.5, ...</p>
         </div>
-        <div class="field" style="display:flex;align-items:flex-end;">
-          <button id="applySettings" type="button" style="width:100%;">Apply</button>
+        <div class="field">
+          <label for="courseCategory">Category</label>
+          <select id="courseCategory" name="courseCategory">
+            <option value="qualifying">Qualifying CE</option>
+            <option value="ethics">Ethics</option>
+          </select>
         </div>
-      </div>
-    </div>
-  </div>
+        <div class="field field-action">
+          <button type="submit" class="btn">Add course</button>
+        </div>
+      </form>
+      <p id="courseError" class="error" role="alert"></p>
+      <p id="courseStatus" class="status" role="status" aria-live="polite"></p>
+    </section>
 
-  <div class="card">
-    <h2>Progress</h2>
-    <div class="grid grid-3" id="cycleStats"></div>
-    <div style="margin-top:12px;">
-      <div class="meta" id="cycleLabel"></div>
-      <div class="bar"><span id="cycleBar" style="width:0%;"></span></div>
-    </div>
-    <div id="yearBars" style="margin-top:16px;"></div>
-  </div>
+    <section class="card" aria-labelledby="courses-title">
+      <div class="section-head">
+        <h2 id="courses-title">Courses</h2>
+        <p class="hint" id="courseCount" style="margin:0;"></p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Courses you have logged</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Course</th>
+              <th scope="col">Category</th>
+              <th scope="col">Hours</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="courseBody">
+            <tr><td colspan="5" class="empty">No courses yet. Add your first course above.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-  <div class="card no-print">
-    <h2>Add hours</h2>
-    <div class="grid grid-2">
-      <div class="field">
-        <label for="e-year">Year</label>
-        <select id="e-year"></select>
+    <section class="card no-print" aria-labelledby="tools-title">
+      <h2 id="tools-title">Backup and printing</h2>
+      <p class="hint">Export a JSON backup before clearing browser data or moving to another device. Import replaces the records currently in this browser.</p>
+      <div class="actions">
+        <button type="button" class="btn" id="exportBtn">Export JSON</button>
+        <button type="button" class="btn btn-secondary" id="importBtn">Import JSON</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true">
+        <button type="button" class="btn btn-secondary" id="printBtn">Print / save PDF</button>
+        <button type="button" class="btn btn-danger" id="clearBtn">Clear all data</button>
       </div>
-      <div class="field">
-        <label for="e-date">Date (optional)</label>
-        <input id="e-date" type="date">
-      </div>
-      <div class="field">
-        <label for="e-provider">Provider</label>
-        <input id="e-provider" type="text" placeholder="e.g. CPA Academy">
-      </div>
-      <div class="field">
-        <label for="e-title">Course / title</label>
-        <input id="e-title" type="text" placeholder="e.g. Ethics for Enrolled Agents">
-      </div>
-      <div class="field">
-        <label for="e-hours">Hours</label>
-        <input id="e-hours" type="number" min="0" step="0.25" placeholder="2.0">
-      </div>
-      <div class="field">
-        <label for="e-category">Category</label>
-        <select id="e-category"></select>
-      </div>
-    </div>
-    <button id="addBtn" type="button">Add entry</button>
-  </div>
+      <p id="backupStatus" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
 
-  <div class="card">
-    <h2>Entries</h2>
-    <div class="meta" style="margin-bottom:8px;">
-      <label for="filterYear" style="display:inline-block;margin-right:8px;">Filter year</label>
-      <select id="filterYear" style="width:auto;display:inline-block;min-width:120px;"></select>
-    </div>
-    <div id="entriesTable"></div>
-  </div>
-
-  <div class="card no-print">
-    <h2>Backup</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="secondary" id="exportBtn" type="button">Export JSON</button>
-      <button class="secondary" id="importBtn" type="button">Import JSON</button>
-      <input id="importFile" type="file" accept="application/json" hidden>
-      <button class="secondary" id="printBtn" type="button">Print / PDF</button>
-      <button class="danger" id="clearBtn" type="button">Clear all</button>
-    </div>
-  </div>
-
-  <p class="foot" id="disclaimer">
-    This tracker is a personal planning aid, not an IRS record and not tax, legal, or professional advice.
-    Requirements shown are informational and may change; verify your obligation with the IRS or your credentialing body
-    before relying on this tool. Your entries never leave this browser.
-  </p>
+  <footer>
+    <p id="disclaimer">This tracker is a planning aid, not tax or legal advice. Requirements are based on IRS Circular 230 §10.6(e) and may change. Verify your continuing-education obligation with the IRS or your credentialing body before relying on this summary.</p>
+  </footer>
 </div>
 
 <script src="config.js"></script>
@@ -214,258 +425,403 @@
 <script>
 (function () {
   'use strict';
+
+  var Engine = window.EAEngine;
   var CFG = window.EA_CE_CONFIG || {};
-  var CATS = CFG.categories || window.CE_DEFAULT_CATEGORIES;
-  var STORE_KEY = 'ea-ce-tracker-v1';
+  var STORAGE_KEY = 'ea-ce-tracker-v1';
+  var REQUIREMENTS = Engine.REQUIREMENTS;
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  function presetCfg() {
-    var p = CFG.presets && CFG.presets[CFG.defaultPreset] ? CFG.presets[CFG.defaultPreset] : CFG.presets.ea;
-    return {
-      cycleYears: p.cycleYears, cycleHours: p.cycleHours, cycleEndYear: p.cycleEndYear,
-      annualMinHours: p.annualMinHours, annualEthicsMin: p.annualEthicsMin,
-      ethicsCategories: p.ethicsCategories || ['ethics'], source: p.source || ''
-    };
+  var state = loadState();
+
+  function $(id) { return document.getElementById(id); }
+
+  function blankState() {
+    return { cycle: { start: '', end: '' }, courses: [] };
   }
 
-  var tracker;
-  var saved = load();
-  tracker = window.createCETracker(saved && saved.config ? saved.config : presetCfg());
-  if (saved && saved.entries) tracker.setEntries(saved.entries);
-
-  function load() {
+  function loadState() {
+    var fresh = blankState();
     try {
-      var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return null;
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fresh;
       var data = JSON.parse(raw);
-      return data && (data.entries || data.config) ? data : null;
-    } catch (e) { return null; }
-  }
-  function persist() {
-    try { localStorage.setItem(STORE_KEY, tracker.serialize()); } catch (e) {}
-  }
-
-  function el(id) { return document.getElementById(id); }
-
-  function setBranding() {
-    el('firmName').textContent = CFG.firmName || 'Debit Is Left';
-    el('productName').textContent = CFG.productName || 'EA CE Tracker';
-    el('tagline').textContent = CFG.tagline || '';
-    document.documentElement.style.setProperty('--accent', CFG.accent || '#1f5f8b');
-  }
-
-  function populateCategorySelects() {
-    var opts = CATS.map(function (c) {
-      return '<option value="' + c.id + '">' + c.label + '</option>';
-    }).join('');
-    el('e-category').innerHTML = opts;
-  }
-
-  function populateYearSelects(cfg) {
-    var end = Number(cfg.cycleEndYear) || new Date().getFullYear();
-    var years = Number(cfg.cycleYears) || 1;
-    var opts = '';
-    for (var y = end - years; y <= end + 1; y++) {
-      opts += '<option value="' + y + '">' + y + '</option>';
+      if (!data || typeof data !== 'object' || !Array.isArray(data.courses)) return fresh;
+      var start = Engine.toISODate(data.cycle && data.cycle.start) || '';
+      var end = Engine.toISODate(data.cycle && data.cycle.end) || '';
+      var courses = [];
+      data.courses.forEach(function (course) {
+        try { courses.push(Engine.validateCourse(course)); } catch (err) { /* skip unusable rows */ }
+      });
+      return { cycle: { start: start, end: end }, courses: courses };
+    } catch (err) {
+      return fresh;
     }
-    el('e-year').innerHTML = opts;
-    // Filter year select (all entry years, plus the cycle window).
-    var fy = el('filterYear');
-    var s = tracker.summary();
-    var yrs = s.perYear.map(function (yy) { return yy.year; });
-    var fOpts = '<option value="all">All years</option>' + yrs.map(function (yy) {
-      return '<option value="' + yy + '">' + yy + '</option>';
-    }).join('');
-    fy.innerHTML = fOpts;
   }
 
-  function pct(n, d) {
-    if (d <= 0) return 0;
-    return Math.min(100, Math.max(0, (n / d) * 100));
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      setStatus('Could not save to this browser. Storage may be full or blocked.', true);
+    }
   }
 
-  function barClass(p) { return p >= 100 ? 'ok' : (p >= 60 ? 'warn' : 'bad'); }
-
-  function render() {
-    var s = tracker.summary();
-    var cfg = tracker.getConfig();
-
-    // Source note
-    el('sourceNote').textContent = cfg.source || '';
-
-    // Cycle stats
-    var cycLabel = s.cycleHours > 0
-      ? s.cycleTotal + ' / ' + s.cycleHours + ' hrs (' + s.cycleWindow.join(', ') + ')'
-      : s.cycleTotal + ' hrs logged (no cycle target set)';
-    el('cycleStats').innerHTML =
-      statCell(s.cycleTotal, 'Cycle hours') +
-      statCell(s.cycleHours > 0 ? s.cycleRemaining : '—', 'Remaining to cycle') +
-      statCell(s.cycleWindow.join('–'), 'Cycle window');
-    el('cycleLabel').textContent = cycLabel;
-    el('cycleBar').style.width = pct(s.cycleTotal, s.cycleHours) + '%';
-    el('cycleBar').className = barClass(pct(s.cycleTotal, s.cycleHours));
-
-    // Year bars
-    el('yearBars').innerHTML = s.perYear.map(function (y) {
-      var annualBar = y.annualMet === null
-        ? '<div class="meta">no annual target</div>'
-        : barRow('Annual ' + cfg.annualMinHours + 'h', y.hours, cfg.annualMinHours, y.annualMet);
-      var ethicsBar = y.ethicsMet === null
-        ? '<div class="meta">no ethics target</div>'
-        : barRow('Ethics ' + cfg.annualEthicsMin + 'h', y.ethics, cfg.annualEthicsMin, y.ethicsMet);
-      var status = y.inWindow ? '' : ' <span class="pill">outside cycle</span>';
-      return '<div style="margin-bottom:14px;">' +
-        '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;">' +
-        '<strong>' + y.year + '</strong>' +
-        '<span class="meta">' + y.hours + 'h total, ' + y.ethics + 'h ethics' + status + '</span></div>' +
-        annualBar + ethicsBar +
-        '</div>';
-    }).join('') || '<div class="empty">Add your first CE entry above.</div>';
-
-    renderEntries(s);
-    populateYearSelects(cfg);
-    syncSettingsInputs(cfg);
+  function hasCycle() {
+    return Boolean(state.cycle.start && state.cycle.end);
   }
 
-  function statCell(num, lbl) {
-    return '<div class="stat"><div class="num">' + num + '</div><div class="lbl">' + lbl + '</div></div>';
-  }
-  function barRow(label, n, d, met) {
-    var p = pct(n, d);
-    var flag = met === null ? '' : (met ? '<span class="flag-ok">met</span>' : '<span class="flag-bad">' + Math.max(0, Math.round((d - n) * 100) / 100) + 'h to go</span>');
-    return '<div style="margin:4px 0;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">' +
-      '<span>' + label + '</span><span>' + n + ' / ' + d + 'h ' + flag + '</span></div>' +
-      '<div class="bar"><span class="' + barClass(p) + '" style="width:' + p + '%;"></span></div></div>';
+  function buildSummary() {
+    if (!hasCycle()) return { summary: null, error: null };
+    try {
+      return {
+        summary: Engine.cycleSummary(state.courses, state.cycle.start, state.cycle.end),
+        error: null
+      };
+    } catch (err) {
+      return { summary: null, error: err.message };
+    }
   }
 
-  function renderEntries(s) {
-    var filter = el('filterYear').value;
-    var entries = tracker.getEntries().slice().sort(function (a, b) {
-      return (a.year - b.year) || (a.date || '').localeCompare(b.date || '');
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
-    if (filter !== 'all') entries = entries.filter(function (e) { return String(e.year) === String(filter); });
-    if (!entries.length) { el('entriesTable').innerHTML = '<div class="empty">No entries yet.</div>'; return; }
-    var rows = entries.map(function (e) {
-      var cat = CATS.filter(function (c) { return c.id === e.category; })[0];
-      var catLabel = cat ? cat.label : e.category;
-      var isEth = tracker.isEthics(e.category);
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    var parts = iso.split('-');
+    return MONTHS[Number(parts[1]) - 1] + ' ' + Number(parts[2]) + ', ' + parts[0];
+  }
+
+  function todayISO() {
+    var d = new Date();
+    var month = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    if (month.length < 2) month = '0' + month;
+    if (day.length < 2) day = '0' + day;
+    return d.getFullYear() + '-' + month + '-' + day;
+  }
+
+  function setStatus(text, isError) {
+    var el = $('appStatus');
+    el.textContent = text || '';
+    el.className = 'status' + (isError ? ' status-error' : ' status-ok');
+  }
+
+  function setBackupStatus(text, isError) {
+    var el = $('backupStatus');
+    el.textContent = text || '';
+    el.className = 'status' + (isError ? ' status-error' : ' status-ok');
+  }
+
+  function setOverall(text, tone) {
+    var el = $('overallStatus');
+    el.textContent = text;
+    el.className = 'overall overall-' + tone;
+  }
+
+  function applyBranding() {
+    var product = CFG.productName || 'EA CE Tracker';
+    document.title = product + (CFG.brandName ? ' — ' + CFG.brandName : '');
+    $('brandName').textContent = CFG.brandName || '';
+    $('productName').textContent = product;
+    $('tagline').textContent = CFG.tagline || '';
+    $('disclaimer').textContent = CFG.disclaimer || '';
+    if (CFG.accent) {
+      document.documentElement.style.setProperty('--accent', CFG.accent);
+    }
+  }
+
+  function renderMetric(ids, value, target, remaining, ready) {
+    value = Number(value) || 0;
+    remaining = Number(remaining) || 0;
+    $(ids.value).textContent = Engine.formatHours(value);
+    var pct = target > 0 ? Math.min(100, Math.max(0, (value / target) * 100)) : 0;
+    $(ids.fill).style.width = pct.toFixed(1) + '%';
+    var bar = $(ids.bar);
+    bar.setAttribute('aria-valuenow', String(Math.min(value, target)));
+    bar.setAttribute('aria-valuetext', Engine.formatHours(value) + ' of ' + Engine.formatHours(target) + ' hours');
+    bar.className = 'bar' + (ready && remaining <= 0 ? ' bar-met' : '');
+    $(ids.note).textContent = !ready
+      ? 'Awaiting cycle dates'
+      : (remaining > 0 ? Engine.formatHours(remaining) + ' more to go' : 'Requirement met');
+  }
+
+  function metBadge(met, remaining) {
+    return met
+      ? '<span class="badge ok">Met</span>'
+      : '<span class="badge gap">' + Engine.formatHours(remaining) + ' to go</span>';
+  }
+
+  function renderYearTable(summary) {
+    var body = $('yearBody');
+    if (!summary) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">Save your cycle dates to see the yearly breakdown.</td></tr>';
+      return;
+    }
+    body.innerHTML = summary.yearly.map(function (row) {
       return '<tr>' +
-        '<td>' + e.year + '</td>' +
-        '<td>' + (e.date || '') + '</td>' +
-        '<td>' + esc(e.provider) + '</td>' +
-        '<td>' + esc(e.title) + '</td>' +
-        '<td><span class="pill' + (isEth ? ' ethics' : '') + '">' + esc(catLabel) + '</span></td>' +
-        '<td>' + e.hours + '</td>' +
-        '<td class="row-actions"><button class="danger" data-id="' + e.id + '" type="button">Delete</button></td>' +
+        '<th scope="row">' + row.year + '</th>' +
+        '<td class="num">' + Engine.formatHours(row.hours) + ' / 16</td>' +
+        '<td>' + metBadge(row.hoursMet, row.hoursRemaining) + '</td>' +
+        '<td class="num">' + Engine.formatHours(row.ethics) + ' / 2</td>' +
+        '<td>' + metBadge(row.ethicsMet, row.ethicsRemaining) + '</td>' +
         '</tr>';
     }).join('');
-    el('entriesTable').innerHTML =
-      '<table><thead><tr><th>Year</th><th>Date</th><th>Provider</th><th>Title</th><th>Category</th><th>Hours</th><th></th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table>';
-    var btns = el('entriesTable').querySelectorAll('button[data-id]');
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].addEventListener('click', function (ev) {
-        tracker.removeEntry(ev.target.getAttribute('data-id'));
-        persist(); render();
-      });
+  }
+
+  function renderGaps(summary, error) {
+    var list = $('gapList');
+    if (error) {
+      list.innerHTML = '<li>' + esc(error) + '</li>';
+      return;
+    }
+    if (!summary) {
+      list.innerHTML = '<li>Set your cycle dates to see what is left.</li>';
+      return;
+    }
+    if (summary.passed) {
+      list.innerHTML = '<li class="pass">No gaps: all cycle and yearly minimums are met.</li>';
+      return;
+    }
+    list.innerHTML = summary.gaps.map(function (gap) {
+      return '<li>' + esc(gap.message) + '</li>';
+    }).join('');
+  }
+
+  function renderExcludedNote(summary) {
+    var note = $('excludedNote');
+    if (summary && summary.excludedCount > 0) {
+      note.hidden = false;
+      note.textContent = summary.excludedCount + ' course' +
+        (summary.excludedCount === 1 ? ' is' : 's are') +
+        ' outside this cycle and excluded from totals.';
+    } else {
+      note.hidden = true;
+      note.textContent = '';
     }
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+  function renderCourseTable() {
+    var body = $('courseBody');
+    var count = state.courses.length;
+    $('courseCount').textContent = count === 0
+      ? ''
+      : count + ' course' + (count === 1 ? '' : 's') + ' saved';
+
+    if (count === 0) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">No courses yet. Add your first course above.</td></tr>';
+      return;
+    }
+
+    var cycleSet = hasCycle();
+    var sorted = Engine.sortCourses(state.courses);
+    body.innerHTML = sorted.map(function (course) {
+      var inCycle = cycleSet && course.date >= state.cycle.start && course.date <= state.cycle.end;
+      var categoryLabel = Engine.CATEGORIES[course.category] || course.category;
+      return '<tr>' +
+        '<td class="nowrap">' + esc(formatDate(course.date)) + '</td>' +
+        '<td>' +
+          '<span class="course-title">' + esc(course.title) + '</span>' +
+          (course.provider ? '<span class="course-provider">' + esc(course.provider) + '</span>' : '') +
+          (cycleSet && !inCycle ? '<span class="badge excluded">Outside cycle</span>' : '') +
+        '</td>' +
+        '<td><span class="pill ' + (course.category === 'ethics' ? 'pill-ethics' : 'pill-qualifying') + '">' +
+          esc(categoryLabel) + '</span></td>' +
+        '<td class="num">' + Engine.formatHours(course.hours) + '</td>' +
+        '<td class="row-action"><button type="button" class="btn btn-small btn-danger" data-delete="' +
+          esc(course.id) + '" aria-label="Delete ' + esc(course.title) + '">Delete</button></td>' +
+        '</tr>';
+    }).join('');
   }
 
-  function syncSettingsInputs(cfg) {
-    el('s-cycleYears').value = cfg.cycleYears;
-    el('s-cycleHours').value = cfg.cycleHours;
-    el('s-cycleEndYear').value = cfg.cycleEndYear;
-    el('s-annualMin').value = cfg.annualMinHours;
-    el('s-ethicsMin').value = cfg.annualEthicsMin;
+  function render() {
+    var result = buildSummary();
+    var summary = result.summary;
+
+    $('cycleSummaryLine').textContent = summary
+      ? 'Cycle: ' + formatDate(summary.cycleStart) + ' – ' + formatDate(summary.cycleEnd)
+      : (result.error ? 'Cycle dates need attention.' : 'No cycle saved yet.');
+
+    renderMetric(
+      { value: 'totalHours', fill: 'totalFill', note: 'totalRemaining', bar: 'totalBar' },
+      summary ? summary.totalHours : 0,
+      REQUIREMENTS.cycleHours,
+      summary ? summary.remaining.total : REQUIREMENTS.cycleHours,
+      Boolean(summary)
+    );
+    renderMetric(
+      { value: 'ethicsHours', fill: 'ethicsFill', note: 'ethicsRemaining', bar: 'ethicsBar' },
+      summary ? summary.ethicsHours : 0,
+      REQUIREMENTS.ethicsHours,
+      summary ? summary.remaining.ethics : REQUIREMENTS.ethicsHours,
+      Boolean(summary)
+    );
+    renderMetric(
+      { value: 'qualifyingHours', fill: 'qualifyingFill', note: 'qualifyingRemaining', bar: 'qualifyingBar' },
+      summary ? summary.qualifyingHours : 0,
+      REQUIREMENTS.qualifyingHours,
+      summary ? summary.remaining.qualifying : REQUIREMENTS.qualifyingHours,
+      Boolean(summary)
+    );
+
+    if (result.error) {
+      setOverall(result.error, 'error');
+    } else if (!summary) {
+      setOverall('Set your cycle dates to see progress.', 'muted');
+    } else if (summary.passed) {
+      setOverall('All requirements met for this cycle.', 'pass');
+    } else {
+      setOverall(summary.gaps.length + ' gap' + (summary.gaps.length === 1 ? '' : 's') + ' to close', 'gap');
+    }
+
+    renderYearTable(summary);
+    renderExcludedNote(summary);
+    renderGaps(summary, result.error);
+    renderCourseTable();
+
+    $('cyclePrint').textContent = summary
+      ? 'Cycle: ' + formatDate(summary.cycleStart) + ' – ' + formatDate(summary.cycleEnd)
+      : 'No cycle dates saved.';
   }
 
-  function currentCfg() {
-    return {
-      cycleYears: intVal('s-cycleYears', 3),
-      cycleHours: numVal('s-cycleHours', 72),
-      cycleEndYear: intVal('s-cycleEndYear', new Date().getFullYear()),
-      annualMinHours: numVal('s-annualMin', 16),
-      annualEthicsMin: numVal('s-ethicsMin', 2),
-      ethicsCategories: ['ethics']
-    };
-  }
-  function intVal(id, d) { var v = parseInt(el(id).value, 10); return isNaN(v) ? d : v; }
-  function numVal(id, d) { var v = parseFloat(el(id).value); return isNaN(v) ? d : v; }
-
-  function addEntry() {
-    var hours = parseFloat(el('e-hours').value);
-    if (isNaN(hours) || hours <= 0) { alert('Enter the number of hours.'); return; }
-    tracker.addEntry({
-      year: parseInt(el('e-year').value, 10),
-      date: el('e-date').value,
-      provider: el('e-provider').value,
-      title: el('e-title').value,
-      hours: hours,
-      category: el('e-category').value
-    });
-    el('e-date').value = ''; el('e-provider').value = ''; el('e-title').value = ''; el('e-hours').value = '';
-    persist(); render();
+  function syncCycleInputs() {
+    $('cycleStart').value = state.cycle.start || '';
+    $('cycleEnd').value = state.cycle.end || '';
   }
 
-  function exportJSON() {
-    var blob = new Blob([tracker.serialize()], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'ea-ce-tracker-backup.json';
-    document.body.appendChild(a); a.click(); a.remove();
-  }
+  // --- Events -------------------------------------------------------------
 
-  function importJSON(file) {
+  $('cycleForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    try {
+      var cycle = Engine.validateCycle($('cycleStart').value, $('cycleEnd').value);
+      state.cycle = cycle;
+      saveState();
+      render();
+      setStatus('Cycle saved: ' + formatDate(cycle.start) + ' – ' + formatDate(cycle.end) + '.');
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  $('courseForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    $('courseError').textContent = '';
+    $('courseStatus').textContent = '';
+    try {
+      var course = Engine.validateCourse({
+        date: $('courseDate').value,
+        title: $('courseTitle').value,
+        provider: $('courseProvider').value,
+        hours: $('courseHours').value,
+        category: $('courseCategory').value
+      });
+      state.courses.push(course);
+      saveState();
+      $('courseTitle').value = '';
+      $('courseProvider').value = '';
+      $('courseHours').value = '';
+      $('courseCategory').value = 'qualifying';
+      render();
+      $('courseStatus').textContent = 'Course added: ' + course.title + '.';
+      $('courseTitle').focus();
+    } catch (err) {
+      $('courseError').textContent = err.message;
+    }
+  });
+
+  $('courseBody').addEventListener('click', function (ev) {
+    var button = ev.target.closest ? ev.target.closest('button[data-delete]') : null;
+    if (!button) return;
+    var id = button.getAttribute('data-delete');
+    state.courses = state.courses.filter(function (course) { return course.id !== id; });
+    saveState();
+    render();
+    setStatus('Course removed.');
+  });
+
+  $('exportBtn').addEventListener('click', function () {
+    $('backupStatus').textContent = '';
+    if (!hasCycle()) {
+      setBackupStatus('Set and save your cycle dates before exporting.', true);
+      return;
+    }
+    try {
+      var json = Engine.exportData(state);
+      var blob = new Blob([json], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'ea-ce-tracker-backup.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      setBackupStatus('Backup exported.');
+    } catch (err) {
+      setBackupStatus(err.message, true);
+    }
+  });
+
+  $('importBtn').addEventListener('click', function () {
+    $('importFile').click();
+  });
+
+  $('importFile').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        var data = JSON.parse(reader.result);
-        var t2 = window.createCETracker(data.config || currentCfg());
-        t2.setEntries(data.entries || []);
-        // Replace tracker and persist
-        tracker = window.createCETracker(t2.getConfig());
-        tracker.setEntries(t2.getEntries());
-        persist(); render();
-      } catch (e) { alert('Could not read that file: ' + e.message); }
+        var imported = Engine.importData(String(reader.result));
+        state = { cycle: imported.cycle, courses: imported.courses };
+        saveState();
+        syncCycleInputs();
+        render();
+        setBackupStatus('Imported ' + imported.courses.length + ' course' +
+          (imported.courses.length === 1 ? '' : 's') + '.');
+      } catch (err) {
+        setBackupStatus('Import failed: ' + err.message, true);
+      }
+    };
+    reader.onerror = function () {
+      setBackupStatus('Could not read that file.', true);
     };
     reader.readAsText(file);
-  }
+  });
 
-  // Wire events
-  setBranding();
-  populateCategorySelects();
+  $('printBtn').addEventListener('click', function () {
+    window.print();
+  });
+
+  $('clearBtn').addEventListener('click', function () {
+    var ok = window.confirm('Delete all courses and cycle dates from this browser? This cannot be undone. Export a backup first if you need one.');
+    if (!ok) return;
+    state = blankState();
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignore */ }
+    syncCycleInputs();
+    $('cycleStart').value = '';
+    $('cycleEnd').value = '';
+    $('courseForm').reset();
+    $('courseDate').value = todayISO();
+    $('courseCategory').value = 'qualifying';
+    $('courseError').textContent = '';
+    $('courseStatus').textContent = '';
+    render();
+    setStatus('All data cleared.');
+    setBackupStatus('');
+  });
+
+  // --- Init ---------------------------------------------------------------
+
+  applyBranding();
+  syncCycleInputs();
+  $('courseDate').value = todayISO();
   render();
-
-  el('addBtn').addEventListener('click', addEntry);
-  el('e-hours').addEventListener('keydown', function (e) { if (e.key === 'Enter') addEntry(); });
-  el('filterYear').addEventListener('change', function () { renderEntries(tracker.summary()); });
-  el('exportBtn').addEventListener('click', exportJSON);
-  el('importBtn').addEventListener('click', function () { el('importFile').click(); });
-  el('importFile').addEventListener('change', function (e) {
-    if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
-    e.target.value = '';
-  });
-  el('printBtn').addEventListener('click', function () { window.print(); });
-  el('clearBtn').addEventListener('click', function () {
-    if (confirm('Clear all entries? This cannot be undone.')) { tracker.setEntries([]); persist(); render(); }
-  });
-  el('toggleSettings').addEventListener('click', function () {
-    var p = el('settingsPanel'); p.hidden = !p.hidden;
-  });
-  el('applySettings').addEventListener('click', function () {
-    var cfg = currentCfg();
-    var oldEntries = tracker.getEntries();
-    var oldConfig = tracker.getConfig();
-    var merged = Object.assign({}, oldConfig, cfg);
-    tracker = window.createCETracker(merged);
-    tracker.setEntries(oldEntries);
-    persist(); render();
-  });
 })();
 </script>
 </body>

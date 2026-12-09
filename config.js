@@ -1,41 +1,39 @@
-// EA CE Tracker — white-label and requirement configuration.
-// All values are editable in-app and persisted to localStorage.
-window.EA_CE_CONFIG = {
-  // Branding
+// EA CE Tracker — brand and rule configuration.
+// Edit these values to white-label the tool; index.html reads them at load time.
+'use strict';
+
+var EA_CE_CONFIG = {
   firmName: 'Debit Is Left',
+  brandName: 'Debit Is Left',
   productName: 'EA CE Tracker',
-  tagline: 'Track Enrolled Agent continuing-education hours against annual and cycle minimums.',
+  tagline: 'Track your Enrolled Agent continuing-education hours against the IRS 3-year cycle and yearly minimums.',
   accent: '#1f5f8b',
-
-  // Default credential preset (used when the visitor has no saved settings).
-  defaultPreset: 'ea',
-
+  disclaimer: 'This tracker is a planning aid, not tax or legal advice. Requirements are based on IRS Circular 230 section 10.6(e) and may change. Verify your continuing-education obligation with the IRS or your credentialing body before relying on this summary.',
+  categories: [
+    { id: 'ethics', label: 'Ethics' },
+    { id: 'federal-tax', label: 'Federal tax law' },
+    { id: 'federal-tax-update', label: 'Federal tax law update' },
+    { id: 'other', label: 'Other qualifying CE' }
+  ],
   presets: {
     ea: {
-      label: 'Enrolled Agent (IRS)',
       cycleYears: 3,
       cycleHours: 72,
+      cycleEthicsHours: 6,
+      cycleEndYear: new Date().getFullYear(),
       annualMinHours: 16,
       annualEthicsMin: 2,
-      cycleEndYear: 2026,
       ethicsCategories: ['ethics'],
-      source: 'IRS Circular 230 §10.6(e): 72 hours per 3-year enrollment cycle, minimum 16 hours per year including 2 hours of ethics or professional conduct. Verify current requirements at irs.gov.'
-    },
-    generic: {
-      label: 'Custom credential',
-      cycleYears: 1,
-      cycleHours: 0,
-      annualMinHours: 0,
-      annualEthicsMin: 0,
-      cycleEndYear: 2026,
-      ethicsCategories: ['ethics'],
-      source: 'Set your own requirements in Settings.'
+      source: 'IRS: 72 hours per 3-year cycle (66 qualifying + 6 ethics). At least 16 hours per year, including 2 ethics. Verify your exact renewal cycle.'
     }
   },
-
-  categories: [
-    { id: 'ethics', label: 'Ethics / Professional Conduct' },
-    { id: 'federal-tax', label: 'Federal Tax / Tax-Related' },
-    { id: 'other', label: 'Other' }
-  ]
+  defaultPreset: 'ea'
 };
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = EA_CE_CONFIG;
+}
+if (typeof window !== 'undefined') {
+  window.EA_CE_CONFIG = EA_CE_CONFIG;
+  window.CE_DEFAULT_CATEGORIES = EA_CE_CONFIG.categories;
+}
