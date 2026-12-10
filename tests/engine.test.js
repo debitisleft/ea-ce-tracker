@@ -1,122 +1,341 @@
-'use strict';
-var assert = require('assert');
+﻿'use strict';
+
+// Deterministic engine tests. Run with: node tests/engine.test.js
+var assert = require('node:assert');
 var engine = require('../engine.js');
 
-function run(name, fn) {
-  try {
-    fn();
-    console.log('ok - ' + name);
-  } catch (e) {
-    console.log('FAIL - ' + name);
-    throw e;
-  }
+var START = '2024-01-01';
+var END = '2026-12-31';
+
+var tests = [];
+function test(name, fn) { tests.push({ name: name, fn: fn }); }
+function course(date, hours, category, title) {
+  return {
+    date: date,
+    hours: hours,
+    category: category,
+    title: title || ('CE course ' + date)
+  };
+}
+function gapText(summary) {
+  return summary.gaps.map(function (g) { return g.message; }).join(' | ');
+}
+function yearRow(summary, year) {
+  return summary.yearly.filter(function (row) { return row.year === year; })[0];
 }
 
-var eaCfg = {
-  cycleYears: 3,
-  cycleHours: 72,
-  annualMinHours: 16,
-  annualEthicsMin: 2,
-  cycleEndYear: 2026,
-  ethicsCategories: ['ethics']
-};
+test('validateCourse normalizes valid input and rejects invalid input', function () {
+  var normalized = engine.validateCourse({
+    date: '2025-03-04',
+    title: '  Ethics for EAs  ',
+    provider: '  IRS  ',
+    hours: '2',
+    category: 'Ethics'
+  });
+  assert.strictEqual(normalized.date, '2025-03-04');
+  assert.strictEqual(normalized.title, 'Ethics for EAs');
+  assert.strictEqual(normalized.provider, 'IRS');
+  assert.strictEqual(normalized.hours, 2);
+  assert.strictEqual(normalized.category, 'ethics');
+  assert.ok(normalized.id, 'a course id is generated');
 
-run('add entry normalizes hours and defaults category', function () {
-  var t = engine.createTracker(eaCfg);
-  var e = t.addEntry({ year: 2026, hours: 1.555, title: 'Ethics webinar' });
-  assert.strictEqual(e.hours, 1.56);
-  assert.strictEqual(e.category, 'federal-tax');
-  assert.strictEqual(e.year, 2026);
+  assert.strictEqual(engine.validateCourse({
+    date: '2025-03-04', title: 'Qualifying', hours: 1.5, category: 'Qualifying CE'
+  }).category, 'qualifying');
+
+  assert.throws(function () { engine.validateCourse(null); }, /object/);
+  assert.throws(function () {
+    engine.validateCourse({ date: '2025-02-30', title: 'x', hours: 1, category: 'ethics' });
+  }, /date/);
+  assert.throws(function () {
+    engine.validateCourse({ date: '2025-03-04', title: '   ', hours: 1, category: 'ethics' });
+  }, /title/);
+  assert.throws(function () {
+    engine.validateCourse({ date: '2025-03-04', title: 'x', hours: 0, category: 'ethics' });
+  }, /hours/i);
+  assert.throws(function () {
+    engine.validateCourse({ date: '2025-03-04', title: 'x', hours: 1.25, category: 'ethics' });
+  }, /0\.5/);
+  assert.throws(function () {
+    engine.validateCourse({ date: '2025-03-04', title: 'x', hours: 1, category: 'other' });
+  }, /category/);
 });
 
-run('yearTotals aggregates hours and ethics separately', function () {
-  var t = engine.createTracker(eaCfg);
-  t.addEntry({ year: 2026, hours: 4, category: 'ethics' });
-  t.addEntry({ year: 2026, hours: 10, category: 'federal-tax' });
-  t.addEntry({ year: 2026, hours: 2.5, category: 'other' });
-  var y = t.yearTotals();
-  assert.strictEqual(y.length, 1);
-  assert.strictEqual(y[0].hours, 16.5);
-  assert.strictEqual(y[0].ethics, 4);
-  assert.strictEqual(y[0].count, 3);
+test('empty state reports zero hours, full remaining amounts, and every cycle year', function () {
+  var summary = engine.cycleSummary([], START, END);
+
+  assert.strictEqual(summary.totalHours, 0);
+  assert.strictEqual(summary.qualifyingHours, 0);
+  assert.strictEqual(summary.ethicsHours, 0);
+  assert.strictEqual(summary.courseCount, 0);
+  assert.strictEqual(summary.excludedCount, 0);
+  assert.deepStrictEqual(summary.remaining, { total: 72, qualifying: 66, ethics: 6 });
+  assert.deepStrictEqual(summary.yearly.map(function (y) { return y.year; }), [2024, 2025, 2026]);
+  assert.strictEqual(summary.yearly.every(function (y) { return y.hours === 0 && y.ethics === 0; }), true);
+  assert.strictEqual(summary.passed, false);
+  assert.ok(summary.gaps.length > 0, 'empty state lists gaps');
+  assert.match(gapText(summary), /72/);
+  assert.match(gapText(summary), /66/);
+  assert.match(gapText(summary), /Ethics/);
 });
 
-run('summary computes annual and ethics minimums', function () {
-  var t = engine.createTracker(eaCfg);
-  t.addEntry({ year: 2026, hours: 2, category: 'ethics' });
-  t.addEntry({ year: 2026, hours: 20, category: 'federal-tax' });
-  var s = t.summary();
-  var y = s.perYear.filter(function (x) { return x.year === 2026; })[0];
-  assert.strictEqual(y.annualMet, true);
-  assert.strictEqual(y.ethicsMet, true);
-  assert.strictEqual(y.annualRemaining, 0);
-  assert.strictEqual(y.ethicsRemaining, 0);
+test('72 total / 66 qualifying / 6 ethics produces a passing cycle', function () {
+  var summary = engine.cycleSummary([
+    course('2024-03-01', 16, 'qualifying'),
+    course('2024-03-02', 2, 'ethics'),
+    course('2025-03-01', 24, 'qualifying'),
+    course('2025-03-02', 2, 'ethics'),
+    course('2026-03-01', 26, 'qualifying'),
+    course('2026-03-02', 2, 'ethics')
+  ], START, END);
+
+  assert.strictEqual(summary.totalHours, 72);
+  assert.strictEqual(summary.qualifyingHours, 66);
+  assert.strictEqual(summary.ethicsHours, 6);
+  assert.strictEqual(summary.courseCount, 6);
+  assert.deepStrictEqual(summary.remaining, { total: 0, qualifying: 0, ethics: 0 });
+  assert.strictEqual(summary.cycleMet, true);
+  assert.strictEqual(summary.passed, true);
+  assert.deepStrictEqual(summary.gaps, []);
 });
 
-run('summary flags unmet minimums', function () {
-  var t = engine.createTracker(eaCfg);
-  t.addEntry({ year: 2026, hours: 1, category: 'ethics' });
-  t.addEntry({ year: 2026, hours: 5, category: 'federal-tax' });
-  var s = t.summary();
-  var y = s.perYear.filter(function (x) { return x.year === 2026; })[0];
-  assert.strictEqual(y.annualMet, false);
-  assert.strictEqual(y.annualRemaining, 10);
-  assert.strictEqual(y.ethicsMet, false);
-  assert.strictEqual(y.ethicsRemaining, 1);
+test('excess ethics hours do not count toward the 66 qualifying hours', function () {
+  var summary = engine.cycleSummary([
+    course('2024-04-01', 20, 'qualifying'),
+    course('2024-04-02', 2, 'ethics'),
+    course('2025-04-01', 20, 'qualifying'),
+    course('2025-04-02', 2, 'ethics'),
+    course('2026-04-01', 22, 'qualifying'),
+    course('2026-04-02', 6, 'ethics')
+  ], START, END);
+
+  assert.strictEqual(summary.totalHours, 72);
+  assert.strictEqual(summary.ethicsHours, 10);
+  assert.strictEqual(summary.qualifyingHours, 62, 'ethics excess stays out of qualifying');
+  assert.deepStrictEqual(summary.remaining, { total: 0, qualifying: 4, ethics: 0 });
+  assert.strictEqual(summary.cycleMet, false);
+  assert.strictEqual(summary.passed, false);
+  assert.match(gapText(summary), /Qualifying CE: 4 more hours/);
+  assert.doesNotMatch(gapText(summary), /Ethics: .* more hours/);
 });
 
-run('cycle totals only count years inside the window', function () {
-  var t = engine.createTracker(eaCfg);
-  t.addEntry({ year: 2024, hours: 24 });
-  t.addEntry({ year: 2025, hours: 24 });
-  t.addEntry({ year: 2026, hours: 24 });
-  t.addEntry({ year: 2023, hours: 99 }); // outside 2024-2026 window
-  var s = t.summary();
-  assert.strictEqual(s.cycleTotal, 72);
-  assert.strictEqual(s.cycleMet, true);
-  assert.strictEqual(s.cycleRemaining, 0);
+test('yearly 16-hour and 2-ethics minimums are evaluated independently', function () {
+  var summary = engine.cycleSummary([
+    course('2024-05-01', 14, 'qualifying'),
+    course('2024-05-02', 2, 'ethics'),
+    course('2025-05-01', 16, 'qualifying'),
+    course('2025-05-02', 1, 'ethics'),
+    course('2026-05-01', 10, 'qualifying')
+  ], START, END);
+
+  var y2024 = yearRow(summary, 2024);
+  assert.strictEqual(y2024.hours, 16);
+  assert.strictEqual(y2024.ethics, 2);
+  assert.strictEqual(y2024.hoursMet, true);
+  assert.strictEqual(y2024.ethicsMet, true);
+
+  var y2025 = yearRow(summary, 2025);
+  assert.strictEqual(y2025.hours, 17);
+  assert.strictEqual(y2025.hoursMet, true);
+  assert.strictEqual(y2025.ethics, 1);
+  assert.strictEqual(y2025.ethicsMet, false);
+  assert.strictEqual(y2025.ethicsRemaining, 1);
+
+  var y2026 = yearRow(summary, 2026);
+  assert.strictEqual(y2026.hoursMet, false);
+  assert.strictEqual(y2026.hoursRemaining, 6);
+  assert.strictEqual(y2026.ethicsMet, false);
+  assert.strictEqual(y2026.ethicsRemaining, 2);
+
+  assert.strictEqual(summary.passed, false);
+  assert.match(gapText(summary), /2025: 1 more ethics hour/);
+  assert.match(gapText(summary), /2026: 6 more hours/);
 });
 
-run('cycle remaining is clamped at zero', function () {
-  var t = engine.createTracker(eaCfg);
-  t.addEntry({ year: 2024, hours: 100 });
-  var s = t.summary();
-  assert.strictEqual(s.cycleRemaining, 0);
+test('courses outside the cycle dates are excluded, including date boundaries', function () {
+  var summary = engine.cycleSummary([
+    course('2024-12-31', 5, 'qualifying'),
+    course('2025-01-01', 10, 'qualifying'),
+    course('2025-12-31', 6, 'qualifying'),
+    course('2026-01-01', 5, 'qualifying')
+  ], '2025-01-01', '2025-12-31');
+
+  assert.strictEqual(summary.totalHours, 16, 'boundary dates are included');
+  assert.strictEqual(summary.courseCount, 2);
+  assert.strictEqual(summary.excludedCount, 2);
+  assert.deepStrictEqual(summary.yearly.map(function (y) { return y.year; }), [2025]);
 });
 
-run('removeEntry deletes by id', function () {
-  var t = engine.createTracker(eaCfg);
-  var a = t.addEntry({ year: 2026, hours: 8 });
-  t.addEntry({ year: 2026, hours: 8 });
-  t.removeEntry(a.id);
-  assert.strictEqual(t.getEntries().length, 1);
+test('cycle date validation rejects missing, impossible, or reversed dates', function () {
+  assert.deepStrictEqual(
+    engine.validateCycle('2024-01-01', '2026-12-31'),
+    { start: '2024-01-01', end: '2026-12-31' }
+  );
+  assert.throws(function () { engine.validateCycle('2024-02-30', '2026-12-31'); }, /start date/);
+  assert.throws(function () { engine.validateCycle('2026-12-31', '2024-01-01'); }, /on or after/);
+  assert.throws(function () { engine.cycleSummary([], '2024-01-01', '2024-01-00'); }, /end date/);
+  assert.throws(function () { engine.cycleSummary('not-an-array', START, END); }, /array/);
+  assert.throws(function () {
+    engine.cycleSummary([{ date: 'bad', title: 'x', hours: 1, category: 'ethics' }], START, END);
+  }, /Course 1/);
 });
 
-run('serialize/deserialize round-trips', function () {
-  var t = engine.createTracker(eaCfg);
-  t.addEntry({ year: 2026, hours: 12, category: 'ethics', title: 'Ethics 1' });
-  var json = t.serialize();
-  var t2 = engine.createTracker({});
-  t2.deserialize(json);
-  var s = t2.summary();
-  assert.strictEqual(s.cycleTotal, 12);
-  assert.strictEqual(t2.getEntries()[0].title, 'Ethics 1');
-  assert.strictEqual(s.annualMinHours, 16);
+test('cycle totals can pass while an annual minimum still fails', function () {
+  var summary = engine.cycleSummary([
+    course('2024-06-01', 8, 'qualifying'),
+    course('2024-06-02', 2, 'ethics'),
+    course('2025-06-01', 30, 'qualifying'),
+    course('2025-06-02', 2, 'ethics'),
+    course('2026-06-01', 30, 'qualifying'),
+    course('2026-06-02', 2, 'ethics')
+  ], START, END);
+
+  assert.strictEqual(summary.totalHours, 74);
+  assert.strictEqual(summary.qualifyingHours, 68);
+  assert.strictEqual(summary.ethicsHours, 6);
+  assert.strictEqual(summary.cycleMet, true);
+  assert.strictEqual(summary.passed, false, 'annual minimum blocks a pass');
+  assert.strictEqual(yearRow(summary, 2024).hoursMet, false);
+  assert.match(gapText(summary), /2024: 6 more hours/);
 });
 
-run('custom zero targets produce null met and zero remaining', function () {
-  var t = engine.createTracker({ cycleYears: 1, cycleHours: 0, annualMinHours: 0, annualEthicsMin: 0, cycleEndYear: 2026 });
-  t.addEntry({ year: 2026, hours: 5 });
-  var s = t.summary();
-  var y = s.perYear[0];
-  assert.strictEqual(y.annualMet, null);
-  assert.strictEqual(y.ethicsMet, null);
-  assert.strictEqual(s.cycleMet, null);
+test('remaining amounts never go negative and .5-hour steps are exact', function () {
+  var summary = engine.cycleSummary([
+    course('2024-07-01', 0.5, 'qualifying'),
+    course('2024-07-02', 15.5, 'qualifying'),
+    course('2024-07-03', 100, 'qualifying'),
+    course('2024-07-04', 12, 'ethics')
+  ], START, END);
+
+  assert.deepStrictEqual(summary.remaining, { total: 0, qualifying: 0, ethics: 0 });
+  assert.strictEqual(yearRow(summary, 2024).hours, 128);
+  assert.strictEqual(yearRow(summary, 2024).hoursMet, true);
+
+  var half = engine.cycleSummary([
+    course('2024-08-01', 0.5, 'qualifying'),
+    course('2024-08-02', 15.5, 'qualifying'),
+    course('2024-08-03', 2, 'ethics')
+  ], START, END);
+  assert.strictEqual(half.yearly[0].hours, 18);
+  assert.strictEqual(half.yearly[0].hoursMet, true);
 });
 
-run('cycleWindow returns correct ascending years', function () {
-  var win = engine.cycleWindow({ cycleEndYear: 2026, cycleYears: 3 });
-  assert.deepStrictEqual(win, [2024, 2025, 2026]);
+test('yearly breakdown includes years with no courses', function () {
+  var summary = engine.cycleSummary([
+    course('2025-09-01', 16, 'qualifying'),
+    course('2025-09-02', 2, 'ethics')
+  ], START, END);
+
+  var years = summary.yearly.map(function (y) { return y.year; });
+  assert.deepStrictEqual(years, [2024, 2025, 2026]);
+  assert.strictEqual(yearRow(summary, 2024).courseCount, 0);
+  assert.strictEqual(yearRow(summary, 2025).courseCount, 2);
+  assert.strictEqual(yearRow(summary, 2024).hoursRemaining, 16);
 });
 
-console.log('\nAll engine tests passed.');
+test('exportData and importData round-trip a complete backup', function () {
+  var state = {
+    cycle: { start: START, end: END },
+    courses: [
+      course('2024-10-01', 16, 'qualifying', 'Federal tax update'),
+      course('2024-10-02', 2, 'ethics', 'Ethics update')
+    ]
+  };
+
+  var json = engine.exportData(state);
+  var parsed = JSON.parse(json);
+  assert.strictEqual(parsed.app, 'ea-ce-tracker');
+  assert.strictEqual(parsed.version, 1);
+  assert.deepStrictEqual(parsed.cycle, state.cycle);
+  assert.strictEqual(parsed.courses.length, 2);
+
+  var restored = engine.importData(json);
+  assert.deepStrictEqual(restored.cycle, state.cycle);
+  assert.strictEqual(restored.courses[0].title, 'Federal tax update');
+  assert.strictEqual(restored.courses[0].category, 'qualifying');
+  assert.strictEqual(restored.courses[1].category, 'ethics');
+
+  var direct = engine.importData({ cycle: state.cycle, courses: state.courses });
+  assert.strictEqual(direct.courses.length, 2);
+});
+
+test('importData rejects malformed backups with useful errors', function () {
+  assert.throws(function () { engine.importData('{not json'); }, /JSON/i);
+  assert.throws(function () {
+    engine.importData({ version: 2, cycle: { start: START, end: END }, courses: [] });
+  }, /version/);
+  assert.throws(function () {
+    engine.importData({ cycle: { start: START, end: END } });
+  }, /courses/);
+  assert.throws(function () {
+    engine.importData({ cycle: {}, courses: [] });
+  }, /start date/);
+  assert.throws(function () {
+    engine.importData({
+      cycle: { start: START, end: END },
+      courses: [
+        course('2024-01-01', 1, 'qualifying'),
+        { date: 'nope', title: 'x', hours: 1, category: 'ethics' }
+      ]
+    });
+  }, /Course 2/);
+  assert.throws(function () { engine.exportData(null); }, /Nothing/);
+  var empty = engine.importData(engine.exportData({ cycle: { start: START, end: END } }));
+  assert.strictEqual(empty.courses.length, 0, 'export without courses is a valid empty backup');
+});
+
+test('all-requirements-met summary has a clear pass result and no gaps', function () {
+  var summary = engine.cycleSummary([
+    course('2024-11-01', 16, 'qualifying'),
+    course('2024-11-02', 2, 'ethics'),
+    course('2025-11-01', 24, 'qualifying'),
+    course('2025-11-02', 2, 'ethics'),
+    course('2026-11-01', 26, 'qualifying'),
+    course('2026-11-02', 2, 'ethics')
+  ], START, END);
+
+  assert.strictEqual(summary.passed, true);
+  assert.strictEqual(summary.gaps.length, 0);
+  assert.strictEqual(summary.yearly.every(function (y) {
+    return y.hoursMet && y.ethicsMet;
+  }), true);
+});
+
+test('cycleDatesForEndYear fills a 3-year Jan 1 - Dec 31 window', function () {
+  var cycle = engine.cycleDatesForEndYear(2026);
+  assert.strictEqual(cycle.start, '2024-01-01');
+  assert.strictEqual(cycle.end, '2026-12-31');
+  assert.strictEqual(engine.validateCycle(cycle.start, cycle.end).end, '2026-12-31');
+
+  var next = engine.cycleDatesForEndYear('2028');
+  assert.strictEqual(next.start, '2026-01-01');
+  assert.strictEqual(next.end, '2028-12-31');
+});
+
+test('cycleDatesForEndYear rejects impossible years and cycle lengths', function () {
+  assert.throws(function () { engine.cycleDatesForEndYear(2026.5); }, /four-digit calendar year/);
+  assert.throws(function () { engine.cycleDatesForEndYear('next year'); }, /four-digit calendar year/);
+  assert.throws(function () { engine.cycleDatesForEndYear(1850); }, /four-digit calendar year/);
+  assert.throws(function () { engine.cycleDatesForEndYear(2026, 0); }, /whole number of years/);
+  assert.throws(function () { engine.cycleDatesForEndYear(2026, 2.5); }, /whole number of years/);
+});
+
+var failures = 0;
+tests.forEach(function (entry) {
+  try {
+    entry.fn();
+    console.log('ok - ' + entry.name);
+  } catch (err) {
+    failures += 1;
+    console.error('FAIL - ' + entry.name);
+    console.error('       ' + (err && err.message));
+  }
+});
+
+if (failures > 0) {
+  console.error('\n' + failures + ' of ' + tests.length + ' tests failed.');
+  process.exitCode = 1;
+} else {
+  console.log('\nAll ' + tests.length + ' engine tests passed.');
+}
+

@@ -256,7 +256,7 @@
     <p class="brand" id="brandName">Debit Is Left</p>
     <h1 id="productName">EA CE Tracker</h1>
     <p class="tagline" id="tagline">Track your Enrolled Agent continuing-education hours against the IRS 3-year cycle and yearly minimums.</p>
-    <p class="privacy">Private by design: records stay in this browser. No account, no network calls, no tracking.</p>
+    <p class="privacy">Private by design: records stay in this browser. No account, no personal tracking; privacy-first aggregate analytics only.</p>
   </header>
 
   <main id="main">
@@ -272,10 +272,18 @@
           <label for="cycleEnd">Cycle end date</label>
           <input type="date" id="cycleEnd" name="cycleEnd" autocomplete="off">
         </div>
+        <div class="field">
+          <label for="quickCycleYear">Cycle ends December 31 of</label>
+          <select id="quickCycleYear" name="quickCycleYear"></select>
+        </div>
+        <div class="field field-action">
+          <button type="button" class="btn btn-secondary" id="quickCycleBtn">Fill Jan 1 &ndash; Dec 31</button>
+        </div>
         <div class="field field-action">
           <button type="submit" class="btn">Save cycle</button>
         </div>
       </form>
+      <p class="hint">Not sure of your exact cycle? Cycles end December 31 of a year set by your own enrollment, so check your PTIN account first. The shortcut fills a 3-year window ending December 31; adjust the dates if your cycle differs.</p>
       <p id="appStatus" class="status" role="status" aria-live="polite"></p>
       <p id="cyclePrint" class="print-only"></p>
     </section>
@@ -695,6 +703,37 @@
 
   // --- Events -------------------------------------------------------------
 
+  function populateQuickCycleYears() {
+    var select = $('quickCycleYear');
+    if (!select) return;
+    var current = new Date().getFullYear();
+    var savedEnd = state.cycle.end ? Number(state.cycle.end.slice(0, 4)) : 0;
+    var chosen = savedEnd || current;
+    select.innerHTML = '';
+    for (var year = current - 1; year <= current + 4; year += 1) {
+      var option = document.createElement('option');
+      option.value = String(year);
+      option.textContent = String(year);
+      if (year === chosen) option.selected = true;
+      select.appendChild(option);
+    }
+  }
+
+  $('quickCycleBtn').addEventListener('click', function () {
+    try {
+      var dates = Engine.cycleDatesForEndYear($('quickCycleYear').value, 3);
+      $('cycleStart').value = dates.start;
+      $('cycleEnd').value = dates.end;
+      if (typeof $('cycleForm').requestSubmit === 'function') {
+        $('cycleForm').requestSubmit();
+      } else {
+        $('cycleForm').dispatchEvent(new Event('submit', { cancelable: true }));
+      }
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
   $('cycleForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     try {
@@ -821,6 +860,7 @@
 
   applyBranding();
   syncCycleInputs();
+  populateQuickCycleYears();
   $('courseDate').value = todayISO();
   render();
 })();

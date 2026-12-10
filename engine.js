@@ -131,6 +131,24 @@
     return { start: start, end: end };
   }
 
+  // A 3-year enrollment cycle runs January 1 (end year - 2) through December 31 (end year).
+  // Which end year applies depends on the credential holder's own cycle, so this helper only
+  // converts a chosen end year into dates; it makes no claim about the correct year.
+  function cycleDatesForEndYear(endYear, cycleYears) {
+    var years = cycleYears == null ? 3 : Number(cycleYears);
+    var year = Number(endYear);
+    if (!isFinite(year) || Math.floor(year) !== year || year < 1990 || year > 2100) {
+      throw new Error('Cycle end year must be a four-digit calendar year.');
+    }
+    if (!isFinite(years) || Math.floor(years) !== years || years < 1 || years > 10) {
+      throw new Error('Cycle length must be a whole number of years between 1 and 10.');
+    }
+    return {
+      start: String(year - years + 1) + '-01-01',
+      end: String(year) + '-12-31'
+    };
+  }
+
   function plural(n, word) {
     return n === 1 ? word : word + 's';
   }
@@ -493,6 +511,7 @@
     CATEGORIES: CATEGORIES,
     validateCourse: validateCourse,
     validateCycle: validateCycle,
+    cycleDatesForEndYear: cycleDatesForEndYear,
     cycleSummary: cycleSummary,
     exportData: exportData,
     importData: importData,
