@@ -6,7 +6,8 @@ var EA_CE_CONFIG = {
   firmName: 'Debit Is Left',
   brandName: 'Debit Is Left',
   productName: 'EA CE Tracker',
-  tagline: 'Track your Enrolled Agent continuing-education hours against the IRS 3-year cycle and yearly minimums.',
+  seoTitle: 'EA CE Tracker: 72-Hour Cycle, 16-Hour Yearly Minimum',
+  tagline: 'Track your Enrolled Agent continuing-education hours against the 72-hour cycle, the 16-hour yearly minimum and the 2-hour ethics rule.',
   accent: '#1f5f8b',
   disclaimer: 'This tracker is a planning aid, not tax or legal advice. Requirements are based on IRS Circular 230 section 10.6(e) and may change. Verify your continuing-education obligation with the IRS or your credentialing body before relying on this summary.',
   categories: [

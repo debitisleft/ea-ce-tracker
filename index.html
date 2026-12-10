@@ -566,7 +566,7 @@
 
   function applyBranding() {
     var product = CFG.productName || 'EA CE Tracker';
-    document.title = product + (CFG.brandName ? ' — ' + CFG.brandName : '');
+    document.title = CFG.seoTitle || (product + (CFG.brandName ? ' — ' + CFG.brandName : ''));
     $('brandName').textContent = CFG.brandName || '';
     $('productName').textContent = product;
     $('tagline').textContent = CFG.tagline || '';
