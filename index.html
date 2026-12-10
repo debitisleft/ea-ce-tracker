@@ -3,22 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A private, offline tracker for Enrolled Agent continuing education: 72 hours per 3-year cycle, 16 hours per year, with ethics minimums.">
+<meta name="description" content="Free, private Enrolled Agent continuing-education tracker. Log courses, watch the 72-hour 3-year cycle, the 16-hour yearly minimum and the 2-hour ethics rule. No account, works offline.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://debitisleft.github.io/ea-ce-tracker/">
 <meta name="theme-color" content="#1f5f8b">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Debit Is Left">
-<meta property="og:title" content="EA CE Tracker">
-<meta property="og:description" content="A private, offline tracker for Enrolled Agent continuing education: 72 hours per 3-year cycle, 16 hours per year, with ethics minimums.">
+<meta property="og:title" content="EA CE Tracker: 72-Hour Cycle, 16-Hour Yearly Minimum">
+<meta property="og:description" content="Free, private Enrolled Agent continuing-education tracker. Log courses, watch the 72-hour 3-year cycle, the 16-hour yearly minimum and the 2-hour ethics rule.">
 <meta property="og:url" content="https://debitisleft.github.io/ea-ce-tracker/">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="EA CE Tracker">
-<meta name="twitter:description" content="A private, offline tracker for Enrolled Agent continuing education.">
+<meta name="twitter:title" content="EA CE Tracker: 72-Hour Cycle, 16-Hour Yearly Minimum">
+<meta name="twitter:description" content="Free, private Enrolled Agent continuing-education tracker: 72-hour cycle, 16-hour yearly minimum, 2-hour ethics rule.">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"EA CE Tracker","url":"https://debitisleft.github.io/ea-ce-tracker/","applicationCategory":"BusinessApplication","operatingSystem":"Any","description":"A private, offline tracker for Enrolled Agent continuing education.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Debit Is Left"}}
 </script>
-<title>EA CE Tracker</title>
+<title>EA CE Tracker: 72-Hour Cycle, 16-Hour Yearly Minimum</title>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How many continuing education hours does an Enrolled Agent need?","acceptedAnswer":{"@type":"Answer","text":"Two numbers at once: 72 hours per three-year enrollment cycle, including 6 ethics hours, and at least 16 hours in every enrollment year, including 2 ethics hours (31 CFR 10.6(e)(2)). The annual minimum is the one that fails people: 72 hours spread over two years still misses the cycle if the third year came up short."}},{"@type":"Question","name":"When does an EA continuing-education cycle start and end?","acceptedAnswer":{"@type":"Answer","text":"Enrollment years run January 1 to December 31 (31 CFR 10.6(e)(1)(i)). The cycle is the three consecutive enrollment years before your renewal takes effect, and renewal applications run November 1 to January 31 of every third year, grouped by the last digit of your SSN or TIN (31 CFR 10.6(d)(2)(v)). If you renew in early 2027, you are closing 2024-2026."}},{"@type":"Question","name":"Does a 90-minute webinar count as 1.5 hours of CE?","acceptedAnswer":{"@type":"Answer","text":"No. Credit is granted in full contact hours, and a contact hour is 50 minutes (31 CFR 10.6(g)(2)). A 90-minute webinar is one hour; a 100-minute session is also one hour. Segments of a single conference are measured as one program, so two 90-minute segments are three contact hours (31 CFR 10.6(g)(3))."}},{"@type":"Question","name":"Do ethics hours count toward the 66 qualifying hours?","acceptedAnswer":{"@type":"Answer","text":"No. The cycle requires 66 qualifying hours plus 6 ethics hours, and each year requires 2 ethics hours on top of its 16 (31 CFR 10.6(e)(2)). Ethics is annual before it is cumulative: six ethics hours in one year do not cover the other two."}},{"@type":"Question","name":"Can teaching or speaking count as EA continuing education?","acceptedAnswer":{"@type":"Answer","text":"Partially. You get one hour of credit per contact hour taught, plus up to two hours of preparation credit per contact hour if you keep records; instruction and preparation together are capped at six hours per year, and presenting the same subject twice in a cycle earns credit once (31 CFR 10.6(f)(2)(iii))."}},{"@type":"Question","name":"How long does an EA have to keep continuing-education records?","acceptedAnswer":{"@type":"Answer","text":"Four years after renewal, and a printout of your own tally is not enough. Keep the sponsoring organization, program location, title and qualified program number, a description of the content, the outline or materials, the dates attended, the hours claimed, instructor names where relevant, and the certificate of completion (31 CFR 10.6(h))."}}]}
+</script>
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -255,7 +258,7 @@
   <header class="site-header">
     <p class="brand" id="brandName">Debit Is Left</p>
     <h1 id="productName">EA CE Tracker</h1>
-    <p class="tagline" id="tagline">Track your Enrolled Agent continuing-education hours against the IRS 3-year cycle and yearly minimums.</p>
+    <p class="tagline" id="tagline">Track your Enrolled Agent continuing-education hours against the 72-hour cycle, the 16-hour yearly minimum and the 2-hour ethics rule.</p>
     <p class="privacy">Private by design: records stay in this browser. No account, no personal tracking; privacy-first aggregate analytics only.</p>
   </header>
 
@@ -420,6 +423,36 @@
         <button type="button" class="btn btn-danger" id="clearBtn">Clear all data</button>
       </div>
       <p id="backupStatus" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card no-print" aria-labelledby="faq-title">
+      <h2 id="faq-title">The rules behind the numbers</h2>
+      <p class="hint">Six questions that decide whether a course counts. Each answer cites the regulation paragraph.</p>
+      <details>
+        <summary><strong>How many hours does an Enrolled Agent need?</strong></summary>
+        <p>Two numbers at once: 72 hours per three-year enrollment cycle, including 6 ethics hours, and at least 16 hours in every enrollment year, including 2 ethics hours (31 CFR 10.6(e)(2)). The annual minimum is the one that fails people. Seventy-two hours spread over two years still misses the cycle if the third year came up short.</p>
+      </details>
+      <details>
+        <summary><strong>When does the cycle start and end?</strong></summary>
+        <p>Enrollment years run January 1 to December 31 (31 CFR 10.6(e)(1)(i)). The cycle is the three consecutive enrollment years before your renewal takes effect, and renewal applications run November 1 to January 31 of every third year, grouped by the last digit of your SSN or TIN (31 CFR 10.6(d)(2)(v)). If you renew in early 2027, you are closing 2024-2026.</p>
+      </details>
+      <details>
+        <summary><strong>Does a 90-minute webinar count as 1.5 hours?</strong></summary>
+        <p>No. Credit is granted in full contact hours, and a contact hour is 50 minutes (31 CFR 10.6(g)(2)). A 90-minute webinar is one hour; a 100-minute session is also one hour. Segments of a single conference are measured as one program, so two 90-minute segments are three contact hours (31 CFR 10.6(g)(3)).</p>
+      </details>
+      <details>
+        <summary><strong>Do ethics hours count toward the 66 qualifying hours?</strong></summary>
+        <p>No. The cycle requires 66 qualifying hours plus 6 ethics hours, and each year requires 2 ethics hours on top of its 16 (31 CFR 10.6(e)(2)). Ethics is annual before it is cumulative: six ethics hours in one year do not cover the other two.</p>
+      </details>
+      <details>
+        <summary><strong>Can teaching or speaking count?</strong></summary>
+        <p>Partially. You get one hour of credit per contact hour taught, plus up to two hours of preparation credit per contact hour if you keep records. Instruction and preparation together are capped at six hours per year, and presenting the same subject twice in a cycle earns credit once (31 CFR 10.6(f)(2)(iii)).</p>
+      </details>
+      <details>
+        <summary><strong>How long do I keep records?</strong></summary>
+        <p>Four years after renewal, and a printout of your own tally is not enough. Keep the sponsoring organization, program location, title and qualified program number, a description of the content, the outline or materials, the dates attended, the hours claimed, instructor names where relevant, and the certificate of completion (31 CFR 10.6(h)).</p>
+      </details>
+      <p class="hint">Longer version, including where hours quietly disappear: <a href="https://debitisleft.com/ea-ce-december-31-deadline/">what actually has to be done by December 31</a>.</p>
     </section>
   </main>
 
