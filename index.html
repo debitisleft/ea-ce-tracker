@@ -544,7 +544,7 @@
   </main>
 
   <footer>
-    <p id="disclaimer">This tracker is a planning aid, not tax or legal advice. Requirements are based on IRS Circular 230 §10.6(e) and may change. Verify your continuing-education obligation with the IRS or your credentialing body before relying on this summary.</p>
+    <p id="disclaimer">This tracker is a planning aid, not tax or legal advice. Requirements are based on IRS Circular 230 Â§10.6(e) and may change. Verify your continuing-education obligation with the IRS or your credentialing body before relying on this summary.</p>
     <p style="margin-top:10px">The rules behind this tracker, the yearly 16/2 minimum, and the places hours quietly disappear: <a href="https://debitisleft.com/ea-ce-december-31-deadline/">what actually has to be done by December 31</a>.</p>
     <p style="margin-top:10px">Renewing the PTIN for 2027 and wondering what else is due before January: <a href="https://debitisleft.com/ptin-renewal-2027/">PTIN renewal, the fee, and the three renewals it is not</a>.</p>
     <p style="margin-top:10px">More free tools, including the Texas property tax protest planner and the bookkeeping diagnostic: <a href="https://debitisleft.github.io/tools/">the Debit Is Left tools hub</a>.</p>
@@ -641,7 +641,7 @@
   // Fire-and-forget funnel events. Never throws, never blocks the UX.
   function trackEvent(name) {
     try {
-      var payload = JSON.stringify({ event: name, source: 'ea-ce-tracker', href: window.location.href });
+      var payload = JSON.stringify({ type: name, source: 'ea-ce-tracker', href: window.location.href });
       var sent = false;
       if (navigator && typeof navigator.sendBeacon === 'function') {
         try { sent = navigator.sendBeacon(EVENT_URL, new Blob([payload], { type: 'text/plain;charset=UTF-8' })); } catch (err) { sent = false; }
@@ -679,7 +679,7 @@
 
   function applyBranding() {
     var product = CFG.productName || 'EA CE Tracker';
-    document.title = CFG.seoTitle || (product + (CFG.brandName ? ' — ' + CFG.brandName : ''));
+    document.title = CFG.seoTitle || (product + (CFG.brandName ? ' â€” ' + CFG.brandName : ''));
     $('brandName').textContent = CFG.brandName || '';
     $('productName').textContent = product;
     $('tagline').textContent = CFG.tagline || '';
@@ -837,7 +837,7 @@
     var summary = result.summary;
 
     $('cycleSummaryLine').textContent = summary
-      ? 'Cycle: ' + formatDate(summary.cycleStart) + ' – ' + formatDate(summary.cycleEnd)
+      ? 'Cycle: ' + formatDate(summary.cycleStart) + ' â€“ ' + formatDate(summary.cycleEnd)
       : (result.error ? 'Cycle dates need attention.' : 'No cycle saved yet.');
 
     renderMetric(
@@ -879,7 +879,7 @@
     renderCourseTable();
 
     $('cyclePrint').textContent = summary
-      ? 'Cycle: ' + formatDate(summary.cycleStart) + ' – ' + formatDate(summary.cycleEnd)
+      ? 'Cycle: ' + formatDate(summary.cycleStart) + ' â€“ ' + formatDate(summary.cycleEnd)
       : 'No cycle dates saved.';
   }
 
@@ -928,7 +928,7 @@
       state.cycle = cycle;
       saveState();
       render();
-      setStatus('Cycle saved: ' + formatDate(cycle.start) + ' – ' + formatDate(cycle.end) + '.');
+      setStatus('Cycle saved: ' + formatDate(cycle.start) + ' â€“ ' + formatDate(cycle.end) + '.');
     } catch (err) {
       setStatus(err.message, true);
     }
