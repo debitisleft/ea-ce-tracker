@@ -153,8 +153,17 @@
   .btn-danger { color: var(--bad); background: #fff; border-color: #d9a6a0; }
   .btn-danger:hover { color: #fff; background: var(--bad); border-color: var(--bad); }
   .btn-small { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
   .btn:focus-visible, .skip-link:focus-visible {
     outline: 3px solid rgba(31, 95, 139, 0.45); outline-offset: 2px;
+  }
+  .trust-warning {
+    background: var(--warn-soft); border: 1px solid #ecd9b8; color: var(--ink);
+    border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; margin: 0 0 14px;
+  }
+  .export-reminder {
+    background: var(--accent-soft); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; margin: 10px 0 0;
   }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -380,10 +389,12 @@
         <p id="recordsSummary" class="overall overall-muted" role="status" aria-live="polite">No courses logged yet.</p>
       </div>
       <p class="hint">Circular 230 &sect;10.6(h)(1) requires the supporting record for each course to be kept for four years after renewal: sponsoring organization, program number, location, dates, hours and the certificate. This checks what the entries in your cycle are still missing. Hours and records are tracked separately, so a complete record never makes up for missing hours.</p>
+      <p class="trust-warning" id="trustWarning">Your records are stored only in this browser on this device. If you clear browser data or switch devices, they will be lost. Export regularly and keep a copy you control.</p>
       <ul id="recordList" class="record-list">
         <li>Add a course to check its record.</li>
       </ul>
       <p class="record-note" id="recordNote">Put the certificate and course materials somewhere you will still have them in four years; this page only records that they exist.</p>
+      <p class="export-reminder" id="exportReminder" hidden>You have records saved in this browser. <a href="#backup">Export a JSON backup</a> now and keep a copy you control &mdash; this browser is the only copy.</p>
     </section>
 
     <section class="card no-print" aria-labelledby="add-title">
@@ -467,7 +478,7 @@
       </div>
     </section>
 
-    <section class="card no-print" aria-labelledby="tools-title">
+    <section class="card no-print" id="backup" aria-labelledby="tools-title">
       <h2 id="tools-title">Backup and printing</h2>
       <p class="hint">Export a JSON backup before clearing browser data or moving to another device. Import replaces the records currently in this browser.</p>
       <div class="actions">
@@ -475,9 +486,30 @@
         <button type="button" class="btn btn-secondary" id="importBtn">Import JSON</button>
         <input type="file" id="importFile" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true">
         <button type="button" class="btn btn-secondary" id="printBtn">Print / save PDF</button>
+        <a class="btn btn-secondary" href="#reminders" title="Pilot pricing: $19 for a printable annual organizer packet" aria-label="Email me a printable annual organizer packet, 19 dollars, pilot pricing">Email me a printable annual organizer packet &mdash; $19</a>
         <button type="button" class="btn btn-danger" id="clearBtn">Clear all data</button>
       </div>
       <p id="backupStatus" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card no-print" id="reminders" aria-labelledby="reminders-title">
+      <h2 id="reminders-title">Get EA CE &amp; PTIN deadline reminders</h2>
+      <p class="hint">One email when your enrollment-year 16-hour / 2-ethics minimums and the PTIN renewal window approach. No spam, unsubscribe anytime.</p>
+      <form id="consentForm" class="form-grid" novalidate>
+        <div class="field">
+          <label for="consentEmail">Email address</label>
+          <input type="email" id="consentEmail" name="email" autocomplete="email" required placeholder="you@example.com">
+        </div>
+        <div class="field field-check">
+          <input type="checkbox" id="consentAgree" name="consent" required>
+          <label for="consentAgree">I agree to receive EA CE &amp; PTIN deadline reminders by email.</label>
+        </div>
+        <div class="field field-action">
+          <button type="submit" class="btn">Get reminders</button>
+        </div>
+      </form>
+      <p id="consentStatus" class="status" role="status" aria-live="polite"></p>
+      <p id="consentFallback" class="status status-error" hidden>Could not sign you up automatically. Email <a href="mailto:hello@everframelabs.com?subject=Subscribe%3A%20EA%20CE%20reminders">hello@everframelabs.com</a> with subject &ldquo;Subscribe: EA CE reminders&rdquo; and we will add you by hand.</p>
     </section>
 
     <section class="card no-print" aria-labelledby="faq-title">
@@ -532,6 +564,8 @@
   var REQUIREMENTS = Engine.REQUIREMENTS;
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  var EVENT_URL = 'https://api.everframelabs.com/event';
+  var SUBSCRIBE_URL = 'https://api.everframelabs.com/subscribe';
   var state = loadState();
 
   function $(id) { return document.getElementById(id); }
@@ -602,6 +636,27 @@
     if (month.length < 2) month = '0' + month;
     if (day.length < 2) day = '0' + day;
     return d.getFullYear() + '-' + month + '-' + day;
+  }
+
+  // Fire-and-forget funnel events. Never throws, never blocks the UX.
+  function trackEvent(name) {
+    try {
+      var payload = JSON.stringify({ event: name, source: 'ea-ce-tracker', href: window.location.href });
+      var sent = false;
+      if (navigator && typeof navigator.sendBeacon === 'function') {
+        try { sent = navigator.sendBeacon(EVENT_URL, new Blob([payload], { type: 'text/plain;charset=UTF-8' })); } catch (err) { sent = false; }
+      }
+      if (!sent && typeof fetch === 'function') {
+        fetch(EVENT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () { /* ignore */ });
+      }
+    } catch (err) { /* never break UX */ }
+  }
+
+  function setConsentStatus(text, isError) {
+    var el = $('consentStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'status' + (isError ? ' status-error' : ' status-ok');
   }
 
   function setStatus(text, isError) {
@@ -709,6 +764,8 @@
     var list = $('recordList');
     var note = $('recordNote');
     var idleNote = 'Put the certificate and course materials somewhere you will still have them in four years; this page only records that they exist.';
+    var reminder = $('exportReminder');
+    if (reminder) reminder.hidden = state.courses.length === 0;
 
     if (!summary || summary.records.total === 0) {
       badge.textContent = 'No courses logged yet.';
@@ -895,6 +952,7 @@
       });
       state.courses.push(course);
       saveState();
+      trackEvent('course_added');
       $('courseTitle').value = '';
       $('courseProvider').value = '';
       $('courseHours').value = '';
@@ -926,6 +984,7 @@
   });
 
   $('exportBtn').addEventListener('click', function () {
+    trackEvent('export_clicked');
     $('backupStatus').textContent = '';
     if (!hasCycle()) {
       setBackupStatus('Set and save your cycle dates before exporting.', true);
@@ -998,6 +1057,44 @@
     setBackupStatus('');
   });
 
+  $('consentForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    trackEvent('capture_submit');
+    var fallback = $('consentFallback');
+    fallback.hidden = true;
+    var email = String($('consentEmail').value || '').trim();
+    var consent = $('consentAgree').checked;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setConsentStatus('Please enter a complete email address.', true);
+      fallback.hidden = false;
+      return;
+    }
+    if (!consent) {
+      setConsentStatus('Please tick the consent box first - it is required to send you email.', true);
+      fallback.hidden = false;
+      return;
+    }
+    var record = { email: email, source: 'ea-ce-tracker', consent: true, href: window.location.href, ts: new Date().toISOString() };
+    try { window.localStorage.setItem('ea-ce-tracker-consent-v1', JSON.stringify(record)); } catch (err) { /* fallback copy only */ }
+    setConsentStatus('Signing you up...', false);
+    fetch(SUBSCRIBE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(record)
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (res.ok && data && data.ok === true) return data;
+        throw new Error('subscribe failed');
+      });
+    }).then(function () {
+      setConsentStatus('You are in. Reminders come from hello@everframelabs.com - add it to your contacts.', false);
+      $('consentForm').reset();
+    }).catch(function () {
+      setConsentStatus('Could not sign you up automatically.', true);
+      fallback.hidden = false;
+    });
+  });
+
   // --- Init ---------------------------------------------------------------
 
   applyBranding();
@@ -1005,6 +1102,7 @@
   populateQuickCycleYears();
   $('courseDate').value = todayISO();
   render();
+  trackEvent('page_view');
 })();
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"0562c95f9e3942b0bd36ad63527f40b3"}'></script>
