@@ -107,6 +107,28 @@
   .field-hint { margin: 0; font-size: 12px; color: var(--muted); }
   .field-action { justify-content: flex-end; }
   .field-action .btn { width: 100%; }
+  .field-check { flex-direction: row; align-items: center; gap: 8px; }
+  .field-check input[type="checkbox"] {
+    width: 18px; height: 18px; min-height: 0; margin: 0; flex: none;
+    accent-color: var(--accent);
+  }
+  .field-check label { font-size: 14px; font-weight: 500; color: var(--ink); }
+
+  .record-fields {
+    grid-column: 1 / -1; border: 1px dashed var(--line); border-radius: 10px;
+    background: #fbfcfe; padding: 10px 12px;
+  }
+  .record-fields summary {
+    cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent);
+  }
+  .record-fields summary:hover { color: var(--accent-dark); }
+  .record-fields .form-grid { margin-top: 12px; }
+  .record-list { margin: 8px 0 0; padding-left: 20px; }
+  .record-list li { margin: 5px 0; }
+  .record-list li.record-ok { list-style: none; margin-left: -20px; color: var(--ok); font-weight: 600; }
+  .record-item-title { font-weight: 600; }
+  .record-missing { color: var(--warn); }
+  .record-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 
   input, select {
     width: 100%; font: inherit; font-size: 15px; color: var(--ink);
@@ -352,6 +374,18 @@
       </ul>
     </section>
 
+    <section class="card" aria-labelledby="records-title">
+      <div class="section-head">
+        <h2 id="records-title">Audit records</h2>
+        <p id="recordsSummary" class="overall overall-muted" role="status" aria-live="polite">No courses logged yet.</p>
+      </div>
+      <p class="hint">Circular 230 &sect;10.6(h)(1) requires the supporting record for each course to be kept for four years after renewal: sponsoring organization, program number, location, dates, hours and the certificate. This checks what the entries in your cycle are still missing. Hours and records are tracked separately, so a complete record never makes up for missing hours.</p>
+      <ul id="recordList" class="record-list">
+        <li>Add a course to check its record.</li>
+      </ul>
+      <p class="record-note" id="recordNote">Put the certificate and course materials somewhere you will still have them in four years; this page only records that they exist.</p>
+    </section>
+
     <section class="card no-print" aria-labelledby="add-title">
       <h2 id="add-title">Add a course</h2>
       <p class="hint">Log an IRS-approved continuing-education course. Hours are entered in 0.5-hour steps.</p>
@@ -383,6 +417,27 @@
         <div class="field field-action">
           <button type="submit" class="btn">Add course</button>
         </div>
+        <details class="record-fields" id="recordDetails">
+          <summary>Add the audit record for this course (optional)</summary>
+          <div class="form-grid">
+            <div class="field">
+              <label for="courseProgramNumber">Qualified program number</label>
+              <input type="text" id="courseProgramNumber" name="courseProgramNumber" autocomplete="off" placeholder="From the certificate" maxlength="80">
+            </div>
+            <div class="field">
+              <label for="courseLocation">Location</label>
+              <input type="text" id="courseLocation" name="courseLocation" autocomplete="off" placeholder="City, state, or Online" maxlength="120">
+            </div>
+            <div class="field">
+              <label for="courseInstructor">Instructor (if there was one)</label>
+              <input type="text" id="courseInstructor" name="courseInstructor" autocomplete="off" maxlength="120">
+            </div>
+            <div class="field field-check">
+              <input type="checkbox" id="courseCertificate" name="courseCertificate">
+              <label for="courseCertificate">Certificate of completion on file</label>
+            </div>
+          </div>
+        </details>
       </form>
       <p id="courseError" class="error" role="alert"></p>
       <p id="courseStatus" class="status" role="status" aria-live="polite"></p>
@@ -466,7 +521,7 @@
 </div>
 
 <script src="config.js?v=20261210"></script>
-<script src="engine.js?v=20261210"></script>
+<script src="engine.js?v=20261210b"></script>
 <script>
 (function () {
   'use strict';
@@ -649,6 +704,40 @@
     }
   }
 
+  function renderRecords(summary) {
+    var badge = $('recordsSummary');
+    var list = $('recordList');
+    var note = $('recordNote');
+    var idleNote = 'Put the certificate and course materials somewhere you will still have them in four years; this page only records that they exist.';
+
+    if (!summary || summary.records.total === 0) {
+      badge.textContent = 'No courses logged yet.';
+      badge.className = 'overall overall-muted';
+      list.innerHTML = '<li>Add a course to check its record.</li>';
+      note.textContent = idleNote;
+      return;
+    }
+
+    var rec = summary.records;
+    if (rec.incomplete.length === 0) {
+      badge.textContent = 'Records complete: ' + rec.complete + ' of ' + rec.total;
+      badge.className = 'overall overall-pass';
+      list.innerHTML = '<li class="record-ok">Every course in this cycle has a sponsoring organization, program number, location and certificate noted.</li>';
+    } else {
+      badge.textContent = rec.incomplete.length + ' course' + (rec.incomplete.length === 1 ? '' : 's') +
+        ' with an incomplete record';
+      badge.className = 'overall overall-gap';
+      list.innerHTML = rec.incomplete.map(function (row) {
+        return '<li><span class="record-item-title">' + esc(row.title) + '</span> (' +
+          esc(formatDate(row.date)) + ') &mdash; missing: <span class="record-missing">' +
+          esc(row.missing.join(', ')) + '</span></li>';
+      }).join('');
+    }
+    note.textContent = 'Record ' + rec.complete + ' of ' + rec.total + ' courses. ' +
+      'Keep each certificate and its course materials for ' + rec.retentionYears +
+      ' years after the renewal date (' + rec.citation + ').';
+  }
+
   function renderCourseTable() {
     var body = $('courseBody');
     var count = state.courses.length;
@@ -666,11 +755,15 @@
     body.innerHTML = sorted.map(function (course) {
       var inCycle = cycleSet && course.date >= state.cycle.start && course.date <= state.cycle.end;
       var categoryLabel = Engine.CATEGORIES[course.category] || course.category;
+      var missingRecord = Engine.recordStatus(course).missing.length;
       return '<tr>' +
         '<td class="nowrap">' + esc(formatDate(course.date)) + '</td>' +
         '<td>' +
           '<span class="course-title">' + esc(course.title) + '</span>' +
           (course.provider ? '<span class="course-provider">' + esc(course.provider) + '</span>' : '') +
+          (missingRecord > 0
+            ? '<span class="badge gap">Record: ' + missingRecord + ' missing</span>'
+            : '<span class="badge ok">Record complete</span>') +
           (cycleSet && !inCycle ? '<span class="badge excluded">Outside cycle</span>' : '') +
         '</td>' +
         '<td><span class="pill ' + (course.category === 'ethics' ? 'pill-ethics' : 'pill-qualifying') + '">' +
@@ -725,6 +818,7 @@
     renderYearTable(summary);
     renderExcludedNote(summary);
     renderGaps(summary, result.error);
+    renderRecords(summary);
     renderCourseTable();
 
     $('cyclePrint').textContent = summary
@@ -793,7 +887,11 @@
         title: $('courseTitle').value,
         provider: $('courseProvider').value,
         hours: $('courseHours').value,
-        category: $('courseCategory').value
+        category: $('courseCategory').value,
+        programNumber: $('courseProgramNumber').value,
+        location: $('courseLocation').value,
+        instructor: $('courseInstructor').value,
+        certificate: $('courseCertificate').checked
       });
       state.courses.push(course);
       saveState();
@@ -801,8 +899,16 @@
       $('courseProvider').value = '';
       $('courseHours').value = '';
       $('courseCategory').value = 'qualifying';
+      $('courseProgramNumber').value = '';
+      $('courseLocation').value = '';
+      $('courseInstructor').value = '';
+      $('courseCertificate').checked = false;
       render();
-      $('courseStatus').textContent = 'Course added: ' + course.title + '.';
+      var missingRecord = Engine.recordStatus(course).missing.length;
+      $('courseStatus').textContent = 'Course added: ' + course.title + '.' +
+        (missingRecord > 0
+          ? ' Its audit record still needs ' + missingRecord + ' item' + (missingRecord === 1 ? '' : 's') + '.'
+          : ' Record complete.');
       $('courseTitle').focus();
     } catch (err) {
       $('courseError').textContent = err.message;

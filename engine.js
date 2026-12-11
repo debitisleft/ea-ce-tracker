@@ -21,11 +21,35 @@
     ethics: 'Ethics'
   });
 
+  // Circular 230 §10.6(h)(1): for four years after renewal, an enrolled agent has to
+  // keep the course records behind every hour claimed. Four of those items map cleanly
+  // to a tracker entry; the rest (outline/materials, dates, hours) are the entry itself.
+  var RECORDS = Object.freeze({
+    citation: '31 CFR 10.6(h)(1)',
+    retentionYears: 4,
+    items: Object.freeze([
+      Object.freeze({ key: 'provider', label: 'Sponsoring organization' }),
+      Object.freeze({ key: 'programNumber', label: 'Qualified program number' }),
+      Object.freeze({ key: 'location', label: 'Location' }),
+      Object.freeze({ key: 'certificate', label: 'Certificate of completion' })
+    ]),
+    // §10.6(h)(1)(vii) asks for the instructor "if appropriate", so a blank instructor
+    // is reported but never counted as an incomplete record.
+    optional: Object.freeze([
+      Object.freeze({ key: 'instructor', label: 'Instructor' })
+    ])
+  });
+
   var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
   var idSeq = 0;
 
   function round2(n) {
     return Math.round((n + Number.EPSILON) * 100) / 100;
+  }
+
+  function cleanText(value, max) {
+    var text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    return max && text.length > max ? text.slice(0, max).trim() : text;
   }
 
   function parseDate(value) {
@@ -105,13 +129,44 @@
       throw new Error('Course category must be Qualifying CE or Ethics.');
     }
 
+    var certificate = null;
+    var flag = course.certificate;
+    if (flag === true || flag === 1 || flag === 'true' || flag === 'yes' || flag === 'on') {
+      certificate = true;
+    } else if (flag === false || flag === 0 || flag === 'false' || flag === 'no') {
+      certificate = false;
+    }
+
     return {
       id: course.id ? String(course.id) : makeId(),
       date: date,
       title: title,
       provider: provider,
       hours: hours,
-      category: category
+      category: category,
+      programNumber: cleanText(course.programNumber, 80),
+      location: cleanText(course.location, 120),
+      instructor: cleanText(course.instructor, 120),
+      certificate: certificate
+    };
+  }
+
+  // Reports which §10.6(h)(1) items are still missing for one course. Records are kept
+  // separate from hour compliance: an incomplete record never changes the hour math.
+  function recordStatus(course) {
+    var c = validateCourse(course);
+    var missing = [];
+    RECORDS.items.forEach(function (item) {
+      if (item.key === 'certificate') {
+        if (c.certificate !== true) missing.push(item.label);
+      } else if (!c[item.key]) {
+        missing.push(item.label);
+      }
+    });
+    return {
+      complete: missing.length === 0,
+      missing: missing,
+      citation: RECORDS.citation
     };
   }
 
@@ -281,6 +336,16 @@
       return row.hoursMet && row.ethicsMet;
     });
 
+    var recordRows = inCycle.map(function (course) {
+      return {
+        id: course.id,
+        title: course.title,
+        date: course.date,
+        missing: recordStatus(course).missing
+      };
+    });
+    var recordsIncomplete = recordRows.filter(function (row) { return row.missing.length > 0; });
+
     return {
       cycleStart: cycle.start,
       cycleEnd: cycle.end,
@@ -293,7 +358,14 @@
       yearly: yearly,
       gaps: gaps,
       cycleMet: cycleMet,
-      passed: passed
+      passed: passed,
+      records: {
+        citation: RECORDS.citation,
+        retentionYears: RECORDS.retentionYears,
+        total: inCycle.length,
+        complete: inCycle.length - recordsIncomplete.length,
+        incomplete: recordsIncomplete
+      }
     };
   }
 
@@ -431,7 +503,11 @@
         title: raw.title,
         provider: raw.provider,
         hours: raw.hours,
-        category: isEthics(raw.category) ? 'ethics' : 'qualifying'
+        category: isEthics(raw.category) ? 'ethics' : 'qualifying',
+        programNumber: raw.programNumber,
+        location: raw.location,
+        instructor: raw.instructor,
+        certificate: raw.certificate
       });
       return {
         id: course.id,
@@ -440,7 +516,11 @@
         provider: course.provider,
         title: course.title,
         hours: course.hours,
-        category: raw.category == null ? course.category : String(raw.category)
+        category: raw.category == null ? course.category : String(raw.category),
+        programNumber: course.programNumber,
+        location: course.location,
+        instructor: course.instructor,
+        certificate: course.certificate
       };
     }
 
@@ -449,7 +529,9 @@
       var courses = entries.map(function (e) {
         return {
           id: e.id, date: e.date, title: e.title, provider: e.provider,
-          hours: e.hours, category: isEthics(e.category) ? 'ethics' : 'qualifying'
+          hours: e.hours, category: isEthics(e.category) ? 'ethics' : 'qualifying',
+          programNumber: e.programNumber, location: e.location,
+          instructor: e.instructor, certificate: e.certificate
         };
       });
       var s = cycleSummary(courses, range.start, range.end);
@@ -476,6 +558,7 @@
         perYear: perYear,
         gaps: s.gaps,
         passed: s.passed,
+        records: s.records,
         annualMinHours: cfg.annualMinHours,
         annualEthicsMin: cfg.annualEthicsMin
       };
@@ -509,10 +592,12 @@
   return {
     REQUIREMENTS: REQUIREMENTS,
     CATEGORIES: CATEGORIES,
+    RECORDS: RECORDS,
     validateCourse: validateCourse,
     validateCycle: validateCycle,
     cycleDatesForEndYear: cycleDatesForEndYear,
     cycleSummary: cycleSummary,
+    recordStatus: recordStatus,
     exportData: exportData,
     importData: importData,
     createCETracker: createCETracker,

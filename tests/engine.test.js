@@ -320,6 +320,147 @@ test('cycleDatesForEndYear rejects impossible years and cycle lengths', function
   assert.throws(function () { engine.cycleDatesForEndYear(2026, 2.5); }, /whole number of years/);
 });
 
+test('recordStatus lists the missing 10.6(h)(1) items and ignores the optional instructor', function () {
+  var empty = engine.recordStatus(course('2025-03-04', 2, 'ethics'));
+  assert.strictEqual(empty.complete, false);
+  assert.deepStrictEqual(empty.missing, [
+    'Sponsoring organization',
+    'Qualified program number',
+    'Location',
+    'Certificate of completion'
+  ]);
+  assert.match(empty.citation, /10\.6\(h\)\(1\)/);
+
+  var partial = engine.recordStatus({
+    date: '2025-03-04',
+    title: 'Ethics for EAs',
+    hours: 2,
+    category: 'ethics',
+    provider: 'IRS',
+    programNumber: 'ABCDE-T-00001-24',
+    location: 'online',
+    certificate: 'yes'
+  });
+  assert.strictEqual(partial.complete, true);
+  assert.deepStrictEqual(partial.missing, []);
+
+  var noCertificate = engine.recordStatus({
+    date: '2025-03-04',
+    title: 'Ethics for EAs',
+    hours: 2,
+    category: 'ethics',
+    provider: 'IRS',
+    programNumber: 'ABCDE-T-00001-24',
+    location: 'online',
+    certificate: false
+  });
+  assert.deepStrictEqual(noCertificate.missing, ['Certificate of completion']);
+});
+
+test('validateCourse keeps optional audit-record fields and trims them', function () {
+  var c = engine.validateCourse({
+    date: '2025-03-04',
+    title: 'Federal tax update',
+    hours: 2,
+    category: 'qualifying',
+    programNumber: '  ABCDE-U-00042-25  ',
+    location: '  Online   webinar ',
+    instructor: '  Pat Doe ',
+    certificate: true
+  });
+  assert.strictEqual(c.programNumber, 'ABCDE-U-00042-25');
+  assert.strictEqual(c.location, 'Online webinar');
+  assert.strictEqual(c.instructor, 'Pat Doe');
+  assert.strictEqual(c.certificate, true);
+
+  var plain = engine.validateCourse(course('2025-03-04', 2, 'ethics'));
+  assert.strictEqual(plain.programNumber, '');
+  assert.strictEqual(plain.location, '');
+  assert.strictEqual(plain.instructor, '');
+  assert.strictEqual(plain.certificate, null, 'an unrecorded certificate is unknown, not false');
+});
+
+test('cycleSummary reports incomplete records without changing hour compliance', function () {
+  var documented = {
+    date: '2025-11-01',
+    title: 'Documented course',
+    hours: 16,
+    category: 'qualifying',
+    provider: 'IRS',
+    programNumber: 'ABCDE-U-00001-25',
+    location: 'Online',
+    certificate: true
+  };
+  var undocumented = {
+    date: '2025-11-02',
+    title: 'Undocumented course',
+    hours: 2,
+    category: 'ethics'
+  };
+  var summary = engine.cycleSummary([documented, undocumented], START, END);
+
+  assert.strictEqual(summary.totalHours, 18);
+  assert.strictEqual(summary.passed, false, 'records never satisfy the hour minimums');
+  assert.strictEqual(summary.records.total, 2);
+  assert.strictEqual(summary.records.complete, 1);
+  assert.strictEqual(summary.records.incomplete.length, 1);
+  assert.strictEqual(summary.records.incomplete[0].title, 'Undocumented course');
+  assert.deepStrictEqual(summary.records.incomplete[0].missing, [
+    'Sponsoring organization',
+    'Qualified program number',
+    'Location',
+    'Certificate of completion'
+  ]);
+  assert.strictEqual(summary.records.retentionYears, 4);
+});
+
+test('audit-record fields survive export and import, and old backups still load', function () {
+  var state = {
+    cycle: { start: START, end: END },
+    courses: [{
+      date: '2025-05-05',
+      title: 'Ethics',
+      hours: 2,
+      category: 'ethics',
+      provider: 'IRS',
+      programNumber: 'ABCDE-E-00007-25',
+      location: 'Chicago, IL',
+      instructor: 'Pat Doe',
+      certificate: true
+    }]
+  };
+  var restored = engine.importData(engine.exportData(state));
+  assert.strictEqual(restored.courses[0].programNumber, 'ABCDE-E-00007-25');
+  assert.strictEqual(restored.courses[0].location, 'Chicago, IL');
+  assert.strictEqual(restored.courses[0].instructor, 'Pat Doe');
+  assert.strictEqual(restored.courses[0].certificate, true);
+
+  var legacy = engine.importData(JSON.stringify({
+    app: 'ea-ce-tracker',
+    version: 1,
+    cycle: { start: START, end: END },
+    courses: [{ date: '2025-05-05', title: 'Old backup row', hours: 2, category: 'ethics' }]
+  }));
+  assert.strictEqual(legacy.courses[0].title, 'Old backup row');
+  assert.strictEqual(legacy.courses[0].programNumber, '');
+});
+
+test('createCETracker carries audit-record fields into entries and the summary', function () {
+  var tracker = engine.createCETracker({ cycleEndYear: 2026 });
+  tracker.setEntries([
+    { date: '2025-06-01', title: 'Documented', hours: 16, category: 'qualifying',
+      provider: 'IRS', programNumber: 'ABCDE-U-00002-25', location: 'Online', certificate: true },
+    { date: '2025-06-02', title: 'Bare', hours: 2, category: 'ethics' }
+  ]);
+  var entries = tracker.getEntries();
+  assert.strictEqual(entries[0].programNumber, 'ABCDE-U-00002-25');
+  assert.strictEqual(entries[0].certificate, true);
+  var summary = tracker.summary();
+  assert.strictEqual(summary.records.total, 2);
+  assert.strictEqual(summary.records.complete, 1);
+  assert.strictEqual(summary.records.incomplete[0].title, 'Bare');
+});
+
 var failures = 0;
 tests.forEach(function (entry) {
   try {
